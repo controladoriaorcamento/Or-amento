@@ -695,7 +695,7 @@ tr.cp-row-ab td{background:var(--accent-soft)}tr.cp-det>td{padding:6px 0 10px!im
             <button class="btn" id="btn-refresh">Atualizar</button>
             <select id="exp-scope" aria-label="Obras exportadas" title="Usado quando nenhuma obra está marcada na lista"><option value="enviado">Exportar: enviadas e validadas</option><option value="todas">Exportar: todas</option><option value="ind">Exportar: todas dos Indicadores (só linhas com valor)</option></select>
             <button class="btn" id="btn-exp-res">Excel resumo</button>
-            <button class="btn primary" id="btn-exp-mod">Excel no layout do modelo</button><button class="btn" id="btn-exp-fluxo" title="Relatório com a estrutura ativa no app, níveis de fluxo, observações e comparação com a Base dados V3 — escolha o arquivo Base dados.xlsx">Relatório App x V3 (Fluxo)</button><input type="file" id="fx-v3" accept=".xlsx,.xlsm" hidden>
+            <button class="btn primary" id="btn-exp-mod">Excel no layout do modelo</button><button class="btn" id="btn-exp-fluxo" title="Exporta o relatório com a estrutura ativa no app, níveis de fluxo, observações e comparação com a Base dados V3 guardada no app">Relatório App x V3 (Fluxo)</button><button class="btn sm" id="btn-v3-upd" title="Troca a Base dados V3 guardada no app (escolha o arquivo Base dados.xlsx, aba BASE_DADOS V3) e já exporta o relatório">Atualizar V3</button><input type="file" id="fx-v3" accept=".xlsx,.xlsm" hidden>
           </div>
         </div>
         <div class="an-bar"><label class="lbl" for="an-filtro" style="margin:0">Analista da Controladoria</label><select id="an-filtro"><option value="">Todos</option></select><label class="row" style="gap:6px"><input type="checkbox" id="an-agrupar"> Agrupar por analista</label><label class="lbl" for="ac-val" style="margin:0">Valor</label><select id="ac-val" title="Orçamentos enviados à Controladoria com ou sem valor em 2027, 2028 e 2029"><option value="">Todos</option><option value="branco">Em branco (sem valor nos 3 anos)</option><option value="valor">Com valor</option></select><label class="lbl" for="ac-area" style="margin:0">Quem planeja</label><select id="ac-area"><option value="">Todos</option></select><label class="lbl" for="ac-app" style="margin:0" title="Dentro do app = obra ativa e não marcada como fora do app para a área de quem planeja">No app</label><select id="ac-app"><option value="">Todos</option><option value="app">Só dentro do app</option><option value="fora">Só fora do app</option></select><button class="btn sm" id="an-cfg" title="Definir quem da Controladoria analisa cada Regional, empresa ou obra">Analistas da Controladoria…</button></div>
@@ -1083,6 +1083,7 @@ function pzaDesenhar(){const el=$("#pz-areas");if(!el)return;if(!S.owner||S.vis|
   const lin=g=>{const pr=(PRAZO.porArea||{})[g.a]&&Date.parse(PRAZO.porArea[g.a])>Date.parse(PRAZO.ate);const fe=ag>=g.t;
     return `<tr><td>${esc(g.a)}</td><td>${esc(pzaFmt(g.t))}${pr?' <b>(prorrogado)</b>':""} <span class="${fe?"pza-x":"pza-ok"}">${fe?"encerrado":"aberto"}</span></td><td class="num">${nf0.format(g.n)}</td>${IND_STO.map(k=>`<td class="num">${nf0.format(g.c[k]||0)}</td>`).join("")}<td>${barra(pc(g.fim,g.n))}</td></tr>`};
   el.innerHTML=cab+info+`<div class="tbl-box"><table class="list"><thead><tr><th>Quem planeja</th><th>Prazo</th><th class="num">Obras</th>${IND_STO.map(k=>`<th class="num">${esc(IND_STN[k])}</th>`).join("")}<th>% concluído</th></tr></thead><tbody>${L.map(lin).join("")}</tbody><tfoot><tr><th>Total</th><th></th><th class="num">${nf0.format(T.n)}</th>${IND_STO.map(k=>`<th class="num">${nf0.format(T.c[k]||0)}</th>`).join("")}<th>${barra(pc(T.fim,T.n))}</th></tr></tfoot></table></div>`}
+/* 30/11 (v77): Relatório App x V3 exporta direto com a V3 guardada no app; "Atualizar V3" troca a base */
 /* 27/11 (v76): insumo incluído fora do modelo sem subitem obrigatório */
 /* 25/11 (v75): "Relatório App x V3 (Fluxo)" — base bruta com níveis de fluxo (chave empresa-obra-produto ERP-serviço-insumo da coluna G da V3), cidade, obs do gerente (observação + detalhamento), obs da Controladoria (apontamentos + motivo da devolução) e comparação com a V3 */
 async function fluxoRelatorio(file){const msg=t=>toast(t);
@@ -1099,6 +1100,10 @@ async function fluxoRelatorio(file){const msg=t=>toast(t);
     const fl=[r[cT]||"",r[cCo]||"",r[cSu]||"",r[cDe]||""].map(x=>String(x));const p=ch.split("-");const si=p[p.length-2]+"|"+p[p.length-1];
     (FSI[si]=FSI[si]||{})[fl.join("\u0001")]=((FSI[si]||{})[fl.join("\u0001")]||0)+1;(FS[p[p.length-2]]=FS[p[p.length-2]]||{})[fl.join("\u0001")]=((FS[p[p.length-2]]||{})[fl.join("\u0001")]||0)+1;
     V[ch]={fl,a27:a27.map((c,m)=>c>=0&&r[c]!=null&&r[c]!==""&&isFinite(+r[c])?nv(r[c]):(p27[m]>=0?nv(r[p27[m]]):0)),p27:p27.map(c=>c>=0?nv(r[c]):0),m28:m28.map(c=>c>=0?nv(r[c]):0)}}}
+  /* 30/11 (v77): a V3 fica guardada no app (restrito/v3_idx + restrito/v3/pN). Com arquivo: lê e guarda; sem arquivo: usa a guardada */
+  if(file){try{msg("Guardando a V3 no app…");await v3Salvar(V,cidE,file.name)}catch(e){console.warn("v3 salvar",e);toast("A V3 não foi guardada no app: "+(e&&e.message||e))}}
+  else{msg("Carregando a V3 guardada no app…");const g=await v3Carregar();if(!g){toast("Ainda não há V3 guardada no app. Use \u201cAtualizar V3\u201d e escolha o arquivo Base dados.xlsx.");return}
+   Object.assign(V,g.V);Object.assign(cidE,g.cidE);for(const ch in V){const fk=V[ch].fl.join("\u0001");const p=ch.split("-");const s_=p[p.length-2],si=s_+"|"+p[p.length-1];(FSI[si]=FSI[si]||{})[fk]=(FSI[si][fk]||0)+1;(FS[s_]=FS[s_]||{})[fk]=(FS[s_][fk]||0)+1}}
   const top=o=>{if(!o)return null;let b=null,n=-1;for(const k in o)if(o[k]>n){n=o[k];b=k}return b?b.split("\u0001"):null};
   const fluxo=(ch,S_,I)=>V[ch]?[V[ch].fl,"Chave na V3"]:top(FSI[S_+"|"+I])?[top(FSI[S_+"|"+I]),"Serviço+insumo na V3"]:top(FS[S_])?[top(FS[S_]),"Serviço na V3"]:[["","","",""],file?"Sem correspondência":"Sem V3"];
   msg("Carregando orçamentos e Indicadores…");if(!S.acomp||!S.acomp.length){try{await loadAdm()}catch(e){}}if(!S.ind){S.ind=await dadosIndicadores()}
@@ -1182,7 +1187,14 @@ async function fluxoRelatorio(file){const msg=t=>toast(t);
   const data=XLSX.write(wb2,{type:"array",bookType:"xlsx",compression:true});
   await S.dl.save({filename:`Relatorio_App_x_V3_Fluxo_${new Date().toISOString().slice(0,10)}.xlsx`,data:new Uint8Array(data)});toast(`Relatório gerado: ${nf0.format(B.length-1)} linhas na base bruta · ${nf0.format(Cm.length-1)} na comparação`)}
  catch(e){console.error(e);toast("Não foi possível gerar o relatório: "+(e&&e.message||e))}}
-document.addEventListener("click",e=>{const t=e.target;if(t&&t.id==="btn-exp-fluxo"){const f=$("#fx-v3");if(f){f.value="";f.click()}}});
+document.addEventListener("click",e=>{const t=e.target;if(!t)return;if(t.id==="btn-exp-fluxo")fluxoRelatorio(null);else if(t.id==="btn-v3-upd"){const f=$("#fx-v3");if(f){f.value="";f.click()}}});
+async function v3Salvar(V,cidE,arquivo){const FL=[],fi={};const sp=a=>(a||[]).some(v=>v)?a.map(v=>Math.round((+v||0)*100)/100):0;
+ const rows=Object.entries(V).map(([ch,x])=>{const k=x.fl.join("\u0001");if(!(k in fi)){fi[k]=FL.length;FL.push(x.fl)}return [ch,fi[k],sp(x.a27),sp(x.p27),sp(x.m28)]});
+ const N=4000,partes=Math.ceil(rows.length/N),em=nowISO();for(let i=0;i<partes;i++)await S.db.doc("restrito/v3/p"+i).set({r:rows.slice(i*N,(i+1)*N),em});
+ await S.db.doc("restrito/v3_idx").set({fl:FL,cidE:cidE||{},partes,linhas:rows.length,arquivo:arquivo||"",atualizadoEm:em,por:await quemSou()})}
+async function v3Carregar(){const ix=await S.db.doc("restrito/v3_idx").get();if(!ix.exists)return null;const I=ix.data();const V={};const z=a=>Array.isArray(a)?a:Array(12).fill(0);
+ const ps=await Promise.all(Array.from({length:I.partes||0},(_,i)=>S.db.doc("restrito/v3/p"+i).get()));
+ ps.forEach(d=>{if(!d.exists)return;(d.data().r||[]).forEach(([ch,f,a,p,m])=>{V[ch]={fl:I.fl[f]||["","","",""],a27:z(a),p27:z(p),m28:z(m)}})});return {V,cidE:I.cidE||{},info:I}}
 document.addEventListener("change",e=>{const t=e.target;if(t&&t.id==="fx-v3"){const f=t.files&&t.files[0];if(f)fluxoRelatorio(f)}});
 /* 24/11 (v74): corrige formatação do valor nos questionamentos */
 /* 24/11 (v73): questionamentos da Controladoria para o gerente (ex.: linhas da planilha que não puderam ser carregadas) — gerentes/<uid>/questionamentos; índice para os masters em restrito/questionamentos */
