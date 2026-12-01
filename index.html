@@ -687,6 +687,12 @@ tr.cp-row-ab td{background:var(--accent-soft)}tr.cp-det>td{padding:6px 0 10px!im
         <div class="row" style="justify-content:space-between"><div><h2>Solicitações de acesso</h2><p class="desc">Todo mundo que abre o formulário sem acesso pede aqui. Clique em Atender para revisar as obras e liberar.</p></div><button class="btn" id="btn-sol-ref">Atualizar</button></div>
         <div class="tbl-box"><table class="list" id="tbl-sol"></table></div>
       </div>
+      <div class="card" id="card-ativ">
+        <div class="row" style="justify-content:space-between"><div><h2>Atividade dos gerentes</h2><p class="desc">Último preenchimento, último acesso e tempo logado de cada gerente/responsável, e os orçamentos devolvidos. Clique no título da coluna para ordenar. Carrega só quando você clica em Atualizar (horário de Brasília).</p></div>
+          <div class="row"><input id="ativ-q" type="search" placeholder="Buscar nome ou obra" aria-label="Buscar na atividade" style="padding:7px 9px;border:1px solid var(--line-strong);border-radius:6px;min-width:180px"><select id="ativ-vis" aria-label="O que mostrar"><option value="p">Gerentes</option><option value="d">Devolvidos (todos)</option><option value="dh">Devolvidos hoje</option></select><button class="btn" id="btn-ativ-ref">Atualizar</button><button class="btn" id="btn-ativ-xls">Excel</button></div></div>
+        <p class="muted" id="ativ-msg" style="font-size:12px;margin:4px 0 0">Clique em Atualizar para carregar.</p>
+        <div class="tbl-box"><table class="list" id="tbl-ativ"></table></div>
+      </div>
       <div class="card">
         <div class="row" style="justify-content:space-between">
           <div><h2>Acompanhamento</h2><p class="desc">Status de cada obra atribuída. Abra para conferir; obras enviadas ficam bloqueadas para o gerente até você reabrir.</p></div>
@@ -3689,6 +3695,31 @@ $("#tbl-acomp").addEventListener("click",e=>{if(e.target.id==="ac-sel-clr"){S.ac
 $("#tbl-acomp").addEventListener("change",e=>{const c=e.target;if(c.id==="ac-all"){(S.acRows||[]).forEach(r=>c.checked?S.acSel.add(acKey(r)):S.acSel.delete(acKey(r)));renderAcomp();return}
   if(c.dataset.acs!==undefined){const r=S.acRows[+c.dataset.acs];c.checked?S.acSel.add(acKey(r)):S.acSel.delete(acKey(r));renderAcomp()}});$("#acomp-q").addEventListener("input",renderAcomp);
 $("#btn-sol-ref").addEventListener("click",()=>loadSolic());
+/* 01/12 (v78): Atividade dos gerentes — último preenchimento, acesso, tempo logado e devolvidos (RPC painel_atividade, só o dono; carrega sob demanda para poupar a cota de saída do Supabase) */
+const ATIV={d:null,ord:{p:["ultPreench",-1],d:["devEm",-1]}};
+const ativDH=v=>v?new Date(v).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo",day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit"}):"—";
+const ativHM=s=>{s=+s||0;const h=Math.floor(s/3600),m=Math.round((s%3600)/60);return h?h+"h"+String(m).padStart(2,"0"):m+" min"};
+const ativCols={p:[["nome","Gerente / responsável","t"],["ultPreench","Último preenchimento","d"],["docs","Orçamentos alterados","n"],["ultAcesso","Último acesso","d"],["segHoje","Logado hoje","h"],["seg7d","Logado 7 dias","h"],["segTotal","Logado total","h"],["sessoes","Sessões","n"],["devPend","Devolvidos pendentes","n"],["devMexidos","Devolvidos já mexidos","n"],["ultDev","Última devolução","d"]],
+ d:[["devEm","Devolvido em","d"],["obra","Empresa-Obra","t"],["dono","Gerente","t"],["devPor","Devolvido por","t"],["motivo","Motivo","t"],["mexeu","Gerente já mexeu?","b"],["altEm","Última alteração","d"],["altPor","Alterado por","t"]]};
+async function loadAtiv(){const m=$("#ativ-msg");if(!window.ORC_SB){m.textContent="Disponível só online.";return}
+  m.textContent="Carregando…";try{const r=await window.ORC_SB.rpc("painel_atividade");if(r&&r.error)throw r.error;ATIV.d=r&&r.data;renderAtiv()}catch(e){console.warn("atividade",e);m.textContent="Não foi possível carregar: "+((e&&e.message)||e)}}
+function ativRows(){const v=$("#ativ-vis").value,k=v==="p"?"p":"d";if(!ATIV.d)return{k,rows:[]};let rows=(k==="p"?ATIV.d.pessoas:ATIV.d.devolvidos)||[];
+  if(v==="dh"){const hoje=new Date().toLocaleDateString("pt-BR",{timeZone:"America/Sao_Paulo"});rows=rows.filter(r=>r.devEm&&new Date(r.devEm).toLocaleDateString("pt-BR",{timeZone:"America/Sao_Paulo"})===hoje)}
+  const q=($("#ativ-q").value||"").trim().toLowerCase();if(q)rows=rows.filter(r=>[r.nome,r.dono,r.obra,r.motivo,r.altPor].some(x=>x&&String(x).toLowerCase().includes(q)));
+  const [c,dir]=ATIV.ord[k],tp=(ativCols[k].find(x=>x[0]===c)||[])[2];
+  rows=rows.slice().sort((a,b)=>{let x=a[c],y=b[c];if(tp==="d"){x=x?Date.parse(x):null;y=y?Date.parse(y):null}const nx=x==null||x==="",ny=y==null||y==="";if(nx||ny)return nx&&ny?0:nx?1:-1;return(tp==="t"?String(x).localeCompare(String(y),"pt-BR"):(x>y)-(x<y))*dir});return{k,rows}}
+function ativFmt(r,c){const v=r[c[0]];if(c[2]==="d")return ativDH(v);if(c[2]==="h")return ativHM(v);if(c[2]==="b")return v?"Sim":"Não";return v==null?"":v}
+function renderAtiv(){const t=$("#tbl-ativ"),m=$("#ativ-msg");if(!ATIV.d){t.innerHTML="";return}const {k,rows}=ativRows(),cols=ativCols[k],[oc,od]=ATIV.ord[k];
+  t.innerHTML="<thead><tr>"+cols.map(c=>`<th data-ord="${c[0]}" class="${c[2]==="n"||c[2]==="h"?"num":""}" style="cursor:pointer" title="Ordenar">${esc(c[1])}${c[0]===oc?(od<0?" ▼":" ▲"):""}</th>`).join("")+"</tr></thead><tbody>"+
+   rows.map(r=>"<tr>"+cols.map((c,i)=>`<td class="${c[2]==="n"||c[2]==="h"?"num":""}"${c[0]==="motivo"?' style="max-width:360px;white-space:normal"':""}>${i===0&&k==="p"&&r.online?'<span title="Com o app aberto agora" style="color:#1a7f37">● </span>':""}${c[0]==="mexeu"&&!r.mexeu?'<b style="color:#b42318">Não</b>':esc(String(ativFmt(r,c)))}</td>`).join("")+"</tr>").join("")+"</tbody>";
+  const on=k==="p"?rows.filter(r=>r.online).length:0;m.textContent=`${rows.length} linha(s)`+(k==="p"?` · ${on} com o app aberto agora`:` · ${rows.filter(r=>!r.mexeu).length} ainda sem alteração do gerente`)+` · atualizado ${ativDH(ATIV.d.geradoEm)} · tempo logado = app aberto (aba esquecida aberta também conta)`}
+$("#btn-ativ-ref").addEventListener("click",loadAtiv);$("#ativ-vis").addEventListener("change",renderAtiv);$("#ativ-q").addEventListener("input",renderAtiv);
+$("#tbl-ativ").addEventListener("click",e=>{const th=e.target.closest("th[data-ord]");if(!th)return;const k=$("#ativ-vis").value==="p"?"p":"d",c=th.dataset.ord,o=ATIV.ord[k];ATIV.ord[k]=[c,o[0]===c?-o[1]:(["t"].includes((ativCols[k].find(x=>x[0]===c)||[])[2])?1:-1)];renderAtiv()});
+$("#btn-ativ-xls").addEventListener("click",async()=>{if(!ATIV.d){toast("Clique em Atualizar primeiro.");return}if(typeof XLSX==="undefined"||!S.dl){toast("Download indisponível nesta visualização");return}
+  const wb=XLSX.utils.book_new();const put=(k,nm,rows)=>{const cols=ativCols[k];const aoa=[cols.map(c=>c[1]),...rows.map(r=>cols.map(c=>c[2]==="h"?Math.round((+r[c[0]]||0)/60):c[2]==="d"?(r[c[0]]?ativDH(r[c[0]]):""):c[2]==="b"?(r[c[0]]?"Sim":"Não"):(r[c[0]]==null?"":r[c[0]])))];
+    if(k==="p")aoa[0]=aoa[0].map((h,i)=>cols[i][2]==="h"?h+" (min)":h);const ws=XLSX.utils.aoa_to_sheet(aoa);ws["!cols"]=cols.map(c=>({wch:c[2]==="t"?(c[0]==="motivo"?60:36):16}));ws["!autofilter"]={ref:"A1:"+XLSX.utils.encode_col(cols.length-1)+aoa.length};XLSX.utils.book_append_sheet(wb,ws,nm)};
+  const sv=$("#ativ-vis").value;$("#ativ-vis").value="p";put("p","Gerentes",ativRows().rows);$("#ativ-vis").value="d";put("d","Devolvidos",ativRows().rows);$("#ativ-vis").value=sv;
+  try{await S.dl.save({filename:"Atividade_gerentes.xlsx",data:new Uint8Array(XLSX.write(wb,{type:"array",bookType:"xlsx"}))})}catch(e){if(e&&e.code!=="cancelled")toast("O download não foi concluído.")}});
 
 /* atribuição */
 $("#p-q").addEventListener("focus",()=>searchPeople($("#p-q").value));
