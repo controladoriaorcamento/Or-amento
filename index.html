@@ -1704,6 +1704,8 @@ async function openObra(uid,o,fromAdm){
   const raw=ds.exists?ds.data():{};
   const doc={o,tipo:info.tipo,status:raw.status||"rascunho",v:JSON.parse(JSON.stringify(raw.v||{})),pr:JSON.parse(JSON.stringify(raw.pr||{})),ext:JSON.parse(JSON.stringify(raw.ext||{})),sub:JSON.parse(JSON.stringify(raw.sub||{})),flag:JSON.parse(JSON.stringify(raw.flag||{})),obs:raw.obs||"",atualizadoEm:raw.atualizadoEm||null,enviadoEm:raw.enviadoEm||null,validadoEm:raw.validadoEm||null,validadoPor:raw.validadoPor||null,devolucao:raw.devolucao||null,rev:JSON.parse(JSON.stringify(raw.rev||{})),exists:ds.exists};
   doc.lobs=JSON.parse(JSON.stringify(raw.lobs||{}));doc.espM=JSON.parse(JSON.stringify(raw.espM||{}));
+  /* 01/12 (v79): recarrega os itens liberados pela Controladoria a cada abertura de obra (antes só no login: quem já estava com o app aberto não via o item recém-liberado). ~14 KB. */
+  if(!S.offline){try{const io=await S.db.doc("regras/itens_obra").get();if(io.exists)S.itensObra=io.data().m||{}}catch(e){console.warn("itens_obra",e)}}
   /* 12/11: item incluído pelo master (Adicionar item) vale para todos da obra, não só para o orçamento do master */
   Object.entries((S.itensObra||{})[o]||{}).forEach(([k,x])=>{if(x&&!doc.ext[k])doc.ext[k]={d:x.d,un:x.un||"VB",item:x.item||"",...(x.area?{area:x.area}:{})}});
   if(S.foraApp===undefined){try{const fd=await S.db.doc("regras/fora_app").get();S.foraApp=fd.exists?(fd.data().m||{}):{}}catch(e){S.foraApp={}}}
