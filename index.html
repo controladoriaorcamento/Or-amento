@@ -1576,8 +1576,10 @@ document.addEventListener("click",e=>{if(e.target&&e.target.id==="f-expandir")se
 try{if(localStorage.getItem("orc.fcomp")==="1")$("#filtros").classList.add("compacto")}catch(e){}
 /* quem já preencheu cada obra (masters): índice carregado do banco */
 async function carregarOrcIndex(forcar){if(!S.owner||!(window.ORC_HOOKS&&window.ORC_HOOKS.orcIndex))return;if(S.orcIdx&&!forcar&&Date.now()-S.orcIdxEm<60000)return;
-  try{const L=await window.ORC_HOOKS.orcIndex();const uids=[...new Set(L.map(x=>x.uid))].filter(u=>u!==S.me);const ps=uids.length?await S.user.profiles(uids):{};
-    S.orcIdx=new Map();L.forEach(x=>{if(x.uid===S.me)return;x.nome=(ps[x.uid]&&ps[x.uid].name)||"Gerente";const a=S.orcIdx.get(x.o)||[];a.push(x);S.orcIdx.set(x.o,a)});S.orcIdxEm=Date.now();relabelObras()}catch(e){}}
+  try{/* 01/12 (v80): índice via RPC orc_indice (só orçamentos, sem versões; ~0,1 s). A consulta antiga varria ~10 mil linhas e estourava o tempo do banco: o índice vinha VAZIO e os filtros (ex.: Devolvidas) mostravam só as obras do próprio master. */
+    let L=null;if(window.ORC_SB){const r=await window.ORC_SB.rpc("orc_indice");if(r&&!r.error&&Array.isArray(r.data))L=r.data.map(a=>({uid:a[0],o:a[1],status:a[2],atualizado:a[6],t:{"2027":+a[3]||0,"2028":+a[4]||0,"2029":+a[5]||0}}));else console.warn("orc_indice",r&&r.error)}
+    if(!L)L=await window.ORC_HOOKS.orcIndex();if(!L.length&&S.orcIdx&&S.orcIdx.size){toast("Não foi possível atualizar a situação das obras agora; mantida a última leitura.");return}const uids=[...new Set(L.map(x=>x.uid))].filter(u=>u!==S.me);const ps=uids.length?await S.user.profiles(uids):{};
+    S.orcIdx=new Map();L.forEach(x=>{if(x.uid===S.me)return;x.nome=(ps[x.uid]&&ps[x.uid].name)||"Gerente";const a=S.orcIdx.get(x.o)||[];a.push(x);S.orcIdx.set(x.o,a)});S.orcIdxEm=Date.now();relabelObras()}catch(e){console.warn("orcIndex",e);toast("Não foi possível carregar a situação das obras (Devolvidas/Enviadas). Tente de novo em instantes.")}}
 /* 09/11: situação da obra na lista = a mesma do filtro "Situação da obra" e dos chips de preenchimento (todos os orçamentos da obra, não só o da Controladoria) */
 /* 19/11 (v68): situação da obra ignora os orçamentos de master (cópia de trabalho da Controladoria) quando há orçamento de gerente */
 function orcIdxGer(o){const a=S.owner&&S.orcIdx?S.orcIdx.get(o):null;if(!a)return null;const M=mestresUids();const b=a.filter(x=>!M.has(x.uid));return b.length?b:a}
