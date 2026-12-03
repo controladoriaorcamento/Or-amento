@@ -3932,8 +3932,11 @@ $("#btn-dp-lib").addEventListener("click",()=>liberarProntos(false));
 /* exportação (Excel .xlsx) */
 const numOr=v=>(typeof v==="string"&&/^\d+$/.test(v))?+v:v;
 const r2=v=>Math.round((+v||0)*100)/100;
+/* 03/12 (v83): com filtro ativo na tela Verificar enviados, a exportação traz só as obras do filtro */
+function acFiltroAtivo(){return !!((S.acEst&&S.acEst.size)||S.anF||S.acVal||S.acArea||S.acApp||semAc(($("#acomp-q")&&$("#acomp-q").value)||"").trim())}
 function scopeRows(){const sc=$("#exp-scope").value;const ocl=(S.acOcultos&&S.acOcultos.k)||{};
   if(S.acSel&&S.acSel.size)return S.acomp.filter(r=>r.orc&&S.acSel.has(acKey(r)));
+  if(acFiltroAtivo())return (S.acRows||[]).filter(r=>r.orc&&(sc!=="enviado"||(S.acEst&&S.acEst.size)||travado(r.orc.status)));
   return S.acomp.filter(r=>r.orc&&!acOculto(r,ocl)&&(sc==="todas"||travado(r.orc.status)))}
 function mergeObras(rows){
   const by=new Map();rows.forEach(r=>{if(!by.has(r.o))by.set(r.o,[]);by.get(r.o).push(r)});
@@ -4014,7 +4017,7 @@ async function baixarExcel(comPadrao){
   /* 18/11 (v66): escopo "todas dos Indicadores" — todas as empresas/obras contadas no Indicadores (validadas, em validação, devolvidas, em preenchimento); no layout do modelo só saem as linhas com valor */
   const scInd=$("#exp-scope").value==="ind"&&!(S.acSel&&S.acSel.size);
   if(scInd&&!S.ind){toast("Carregando as obras do Indicadores…");try{S.ind=await dadosIndicadores()}catch(e){}}
-  const rows=scInd?(()=>{const ob=new Set(((S.ind&&S.ind.UA)||[]).map(u=>u.o));return (S.acomp||[]).filter(r=>r.orc&&ob.has(r.o))})():scopeRows();if(!rows.length){toast("Nenhuma obra para exportar com esse filtro");return}
+  const rows=scInd?(()=>{const ob=new Set(((S.ind&&S.ind.UA)||[]).map(u=>u.o));return (acFiltroAtivo()?(S.acRows||[]):(S.acomp||[])).filter(r=>r.orc&&ob.has(r.o))})():scopeRows();if(!rows.length){toast("Nenhuma obra para exportar com esse filtro");return}
   if(typeof XLSX==="undefined"){toast("O gerador de Excel não carregou. Recarregue a página e tente de novo.");return}
   if(!S.dl){toast("Download indisponível nesta visualização");return}
   const wb=XLSX.utils.book_new();
