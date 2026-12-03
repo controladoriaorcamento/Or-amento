@@ -1115,7 +1115,7 @@ async function fluxoRelatorio(file){const msg=t=>toast(t);
   msg("Carregando orçamentos e Indicadores…");if(!S.acomp||!S.acomp.length){try{await loadAdm()}catch(e){}}if(!S.ind){S.ind=await dadosIndicadores()}
   if(S.foraApp===undefined){try{const fd=await S.db.doc("regras/fora_app").get();S.foraApp=fd.exists?(fd.data().m||{}):{}}catch(e){S.foraApp={}}}
   let CID={};try{const cd=await S.db.doc("restrito/cidades").get();CID=cd.exists?(cd.data().m||{}):{}}catch(e){}
-  const UAset=new Set(S.ind.UA.map(u=>u.o+"|"+u.area));const obras=[...new Set(S.ind.UA.map(u=>u.o))];const catBy=S.ind.catBy;const byO=new Map();(S.acomp||[]).forEach(r=>{if(!byO.has(r.o))byO.set(r.o,[]);byO.get(r.o).push(r)});
+  const UAset=new Set(S.ind.UA.map(u=>u.o+"|"+u.area));/* 03/12 (v84): com filtro ativo em Verificar enviados, o relatório App x V3 sai só com as obras filtradas (e só a área de "Quem planeja", se escolhida) */const fAc=typeof acFiltroAtivo==="function"&&acFiltroAtivo()&&!(S.acSel&&S.acSel.size)?new Set((S.acRows||[]).map(r=>r.o)):(S.acSel&&S.acSel.size?new Set((S.acomp||[]).filter(r=>S.acSel.has(acKey(r))).map(r=>r.o)):null);const fArea=fAc&&S.acArea||"";const obras=[...new Set(S.ind.UA.map(u=>u.o))].filter(o=>!fAc||fAc.has(o));if(fAc&&!obras.length){toast("Nenhuma obra do filtro entra no relatório.");return}const catBy=S.ind.catBy;const byO=new Map();(S.acomp||[]).forEach(r=>{if(!byO.has(r.o))byO.set(r.o,[]);byO.get(r.o).push(r)});
   const oc=(S.regras&&S.regras.ocSet)||new Set();const STN={rascunho:"Em preenchimento",reaberto:"Devolvido",enviado:"Enviado",validado:"Validado"};const rk={validado:4,enviado:3,reaberto:2,rascunho:1};
   const r2=x=>Math.round((+x||0)*100)/100;const sm=a=>a.reduce((p,q)=>p+q,0);const fm=v=>(+v||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
   const ERP={};const prodErp=async(emp,ob,P,S_,I)=>{if(!(emp in ERP)){const d=await estEmpresa(emp);ERP[emp]=d&&d.o?d.o:null}const L=ERP[emp]&&ERP[emp][ob];if(!L)return[P,"Obra não existe na Base Geral"];
@@ -1128,7 +1128,7 @@ async function fluxoRelatorio(file){const msg=t=>toast(t);
    const lines=buildLines(tipo,null,extOrf(eM,vM));const SD={};lines.forEach(l=>{if(l.kind==="grp"&&l.S&&!l.I&&!SD[l.S])SD[l.S]=l.desc});
    let bf=null,pv=null;try{bf=baseFixa(o,(S.baseOrig&&S.baseOrig.get(o))||tipo)}catch(e){}try{pv=produtosDaObra0(null,[],o,tipo)}catch(e){}const ocP=new Set((bf&&bf.ocultar)||[]);
    const vistos=new Set();
-   for(const l of lines){if(l.kind!=="leaf")continue;const ru=ruleFor(tipo,l,o);const a=(ru&&ru[1])||"";let ativo=1,mot="";
+   for(const l of lines){if(l.kind!=="leaf")continue;const ru=ruleFor(tipo,l,o);const a=(ru&&ru[1])||"";if(fArea&&a!==fArea)continue;let ativo=1,mot="";
     if(oc.has(tipo+"|"+l.key)){ativo=0;mot="Oculto no modelo"}else if(ocP.has(l.P)){ativo=0;mot="Produto oculto na obra"}else if(pv&&!pv.has(l.P)&&!l.extra){ativo=0;mot="Produto não é da obra"}
     else if(!a){ativo=0;mot="Sem quem planeja"}else if(foraIns(tipo,l,o)){ativo=0;mot="Insumo fora do app"}else if(!insAppObra(o,l)&&foraDe(o,a)){ativo=0;mot="Área fora do app na obra"}else if(!UAset.has(o+"|"+a)){ativo=0;mot="Área não conta nos Indicadores"}
     const comA=rs.filter(x=>(x.info.areas||[]).includes(a));const temK=x=>Object.keys(x.orc.v||{}).some(k=>k===l.key||k.startsWith(l.key+"#"));
