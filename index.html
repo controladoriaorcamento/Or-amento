@@ -428,6 +428,7 @@ tr.cp-row-ab td{background:var(--accent-soft)}tr.cp-det>td{padding:6px 0 10px!im
     <button class="tab" id="tab-est" aria-selected="false" hidden aria-hidden="true" tabindex="-1">Estrutura</button>
     <button class="tab" id="tab-sg" aria-selected="false" hidden aria-hidden="true" tabindex="-1">Sem gerente</button>
     <button class="tab" id="tab-reg" aria-selected="false" hidden>Regional</button>
+    <button class="tab" id="tab-cdn" aria-selected="false" hidden>Cadernos</button>
     <button class="tab" id="tab-sup" aria-selected="false" hidden>Suporte</button>
   </nav>
 </div></header>
@@ -456,6 +457,15 @@ tr.cp-row-ab td{background:var(--accent-soft)}tr.cp-det>td{padding:6px 0 10px!im
     <div class="card ind-card ind-c-det"><div class="print-only ind-f2"><b>Relatório de impacto do orçamento 2027–2029 · Folha 2 – Detalhe por empresa e obra</b><br><span id="ind-f2-fil"></span></div><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><h3>Detalhe por empresa e obra</h3><input type="search" id="ind-dq" class="no-print" placeholder="Buscar empresa ou obra" style="padding:6px 9px;border:1px solid var(--line-strong);border-radius:6px"></div><div class="tbl-box"><table class="list ind-tbl" id="ind-det"></table></div></div>
     <div class="card ind-card ind-c-ger"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><h3>Andamento por gerente</h3><input type="search" id="ind-q" class="no-print" placeholder="Buscar gerente" style="padding:6px 9px;border:1px solid var(--line-strong);border-radius:6px"></div><div class="tbl-box"><table class="list ind-tbl" id="ind-tbl"></table></div><div id="ind-ac" style="margin-top:12px"></div></div>
     <div class="ind-tip" id="ind-tip" hidden></div>
+  </section>
+  <section id="v-cdn" hidden>
+    <div class="card"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap"><div><h2 style="margin:0">Cadernos · Lançamentos 2027–2029</h2>
+      <p class="desc" style="margin:4px 0 0">Escolha quais lançamentos entram nos Cadernos Orçamentários. Base: aba FLUXO DESEMBOLSO (Obra Loteamento = custo direto; Central de Máquinas). Valores de <b>SAÍDA</b>, em R$. “Até o lançamento” é o desembolso antes da data de lançamento.</p></div>
+      <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn" id="cdn-todos">Marcar todos do filtro</button><button class="btn" id="cdn-nenhum">Desmarcar todos do filtro</button><button class="btn primary" id="cdn-salvar" disabled>Salvar seleção</button></div></div>
+      <div class="cad-fbar" style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end"><div><label class="lbl" for="cdn-reg">Regional</label><select id="cdn-reg" class="cad-in"></select></div><div><label class="lbl" for="cdn-ano">Lançamento em</label><select id="cdn-ano" class="cad-in"><option value="">Todos</option><option>2027</option><option>2028</option><option>2029</option></select></div><div><label class="lbl" for="cdn-sit">Situação</label><select id="cdn-sit" class="cad-in"><option value="">Todos</option><option value="s">Considerados</option><option value="n">Fora do caderno</option></select></div><div style="flex:1;min-width:180px"><label class="lbl" for="cdn-q">Pesquisar</label><input id="cdn-q" class="cad-in" placeholder="Empreendimento…" style="width:100%"></div></div>
+      <div id="cdn-kpi" class="ind-kpis" style="grid-template-columns:repeat(5,minmax(0,1fr))"></div>
+      <p class="desc" id="cdn-msg" style="margin:8px 0 0"></p>
+      <div class="tbl-box" style="margin-top:8px"><table class="list" id="cdn-tbl"></table></div></div>
   </section>
   <section id="v-sup" hidden>
     <div class="card"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap"><div><h2 style="margin:0">Chamados de suporte</h2>
@@ -1409,7 +1419,7 @@ async function boot(){
   S.me=await user.id();
   S.owner=!!(await user.isOwner());
   if(!S.me){$("#v-nodb").hidden=false;return}
-  if(S.owner){$("#tabs").hidden=false;["#tab-ind","#tab-imp","#tab-adm","#tab-cad","#tab-pend"].forEach(q=>$(q).hidden=false);$("#orc-sub").hidden=false}else{["#tab-ind","#tab-ger","#tab-imp","#tab-est","#tab-adm","#tab-sg","#tab-cad","#tab-pend"].forEach(q=>{const e=$(q);if(e)e.hidden=true})}
+  if(S.owner){$("#tabs").hidden=false;["#tab-ind","#tab-imp","#tab-adm","#tab-cad","#tab-pend","#tab-cdn"].forEach(q=>$(q).hidden=false);$("#orc-sub").hidden=false}else{["#tab-ind","#tab-ger","#tab-imp","#tab-est","#tab-adm","#tab-sg","#tab-cad","#tab-pend"].forEach(q=>{const e=$(q);if(e)e.hidden=true})}
   try{const rg=await db.doc("regras/atual").get();S.regras=rg.exists?rg.data():{r:{}}}catch(e){S.regras={r:{}}}indexRegras();
   try{const dp=await db.doc("regras/depara").get();S.dpR=dp.exists?dp.data():null}catch(e){S.dpR=null}
   try{const sb=await db.doc("regras/subitens").get();S.subR=sb.exists?sb.data():null}catch(e){S.subR=null}
@@ -3159,6 +3169,36 @@ document.addEventListener("change",async e=>{const t=e.target;
   if(t.dataset&&t.dataset.supSt){const mud={st:t.value};await supGravar(t.dataset.supSt,mud,"Situação: "+SUP_ST[t.value])}});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#sup-modal").hidden)$("#sup-modal").hidden=true});
 {const ts=$("#tab-sup");if(ts)ts.addEventListener("click",async()=>{await flush();showTab("sup")})}
+{const tc=$("#tab-cdn");if(tc)tc.addEventListener("click",async()=>{await flush();showTab("cdn")})}
+/* 04/12: Cadernos · seleção de lançamentos (restrito/lanc_fluxo = base FLUXO DESEMBOLSO; restrito/cadernos_selecao.m[id]=false = fora do caderno) */
+const CDN={L:null,base:null,sel:{},orig:{},carregado:false};
+const cdnR=v=>"R$ "+Math.round(+v||0).toLocaleString("pt-BR");const cdnMi=v=>"R$ "+((+v||0)/1e6).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})+" mi";
+const cdnMes=x=>{const [y,m]=String(x||"").split("-");const N=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];return m?N[+m-1]+"/"+y:String(x||"")};
+async function cdnAbrir(force){if(CDN.carregado&&!force){cdnDesenhar();return}$("#cdn-msg").textContent="Carregando…";
+  const [b,s2]=await Promise.all([S.db.doc("restrito/lanc_fluxo").get(),S.db.doc("restrito/cadernos_selecao").get()]);
+  if(!b.exists){$("#cdn-msg").textContent="Base de lançamentos ainda não carregada.";return}
+  const d=b.data();CDN.base=d;CDN.L=(d.L||[]).map(r=>({id:r[0],reg:r[1],emp:r[2],tipo:r[3],lanc:r[4],ini:r[5],lotes:r[6],ob:r[7],cm:r[8],ate:(r[9]||0)+(r[10]||0),a27:(r[11]||0)+(r[12]||0),a28:(r[13]||0)+(r[14]||0),a29:(r[15]||0)+(r[16]||0)}));
+  CDN.sel={};const m=(s2.exists&&s2.data().m)||{};CDN.L.forEach(x=>CDN.sel[x.id]=m[x.id]!==false);CDN.orig={...CDN.sel};CDN.info=s2.exists?s2.data():null;CDN.carregado=true;
+  const regs=[...new Set(CDN.L.map(x=>x.reg))].sort();const rs=$("#cdn-reg");const cur=rs.value;rs.innerHTML=`<option value="">Todas</option>`+regs.map(r=>`<option${r===cur?" selected":""}>${esc(r)}</option>`).join("");cdnDesenhar()}
+function cdnFiltro(){const r=$("#cdn-reg").value,a=$("#cdn-ano").value,st=$("#cdn-sit").value,q=($("#cdn-q").value||"").trim().toLowerCase();
+  return (CDN.L||[]).filter(x=>(!r||x.reg===r)&&(!a||String(x.lanc).startsWith(a))&&(!st||(st==="s")===!!CDN.sel[x.id])&&(!q||x.emp.toLowerCase().includes(q)))}
+function cdnMudou(){return (CDN.L||[]).some(x=>CDN.sel[x.id]!==CDN.orig[x.id])}
+function cdnDesenhar(){if(!CDN.L)return;const F=cdnFiltro();const C=F.filter(x=>CDN.sel[x.id]);const t=k=>C.reduce((s3,x)=>s3+(+x[k]||0),0);
+  $("#cdn-kpi").innerHTML=`<div><div class="k-l">Considerados</div><div class="k-v">${C.length} de ${F.length}</div><div class="k-s">lançamentos no filtro</div></div><div><div class="k-l">Obra Loteamento · SAÍDA</div><div class="k-v">${cdnMi(t("ob"))}</div><div class="k-s">custo direto</div></div><div><div class="k-l">Central de Máquinas · SAÍDA</div><div class="k-v">${cdnMi(t("cm"))}</div><div class="k-s">total do fluxo</div></div><div><div class="k-l">Até o lançamento · SAÍDA</div><div class="k-v" style="color:var(--bad)">${cdnMi(t("ate"))}</div><div class="k-s">gasto antes de lançar</div></div><div><div class="k-l">2027 · 2028 · 2029</div><div class="k-v" style="font-size:15px">${cdnMi(t("a27"))}</div><div class="k-s">${cdnMi(t("a28"))} · ${cdnMi(t("a29"))}</div></div>`;
+  const lin=F.map(x=>`<tr${CDN.sel[x.id]?"":` style="opacity:.55"`}><td><input type="checkbox" data-cdn-id="${esc(x.id)}"${CDN.sel[x.id]?" checked":""} aria-label="Considerar ${esc(x.emp)}"></td><td>${esc(x.reg)}</td><td><b>${esc(x.emp)}</b><div class="muted" style="font-size:12px">${esc(x.tipo)} · ${x.lotes||0} lotes</div></td><td>${cdnMes(x.lanc)}</td><td>${cdnMes(x.ini)}</td><td class="num">${cdnR(x.ob)}</td><td class="num">${cdnR(x.cm)}</td><td class="num">${cdnR(x.ate)}</td><td class="num">${cdnR(x.a27)}</td><td class="num">${cdnR(x.a28)}</td><td class="num">${cdnR(x.a29)}</td></tr>`).join("");
+  $("#cdn-tbl").innerHTML=`<thead><tr><th>Considerar</th><th>Regional</th><th>Empreendimento</th><th>Lançamento</th><th>Início obra</th><th class="num">Obra Loteamento</th><th class="num">Central de Máquinas</th><th class="num">Até o lançamento</th><th class="num">2027</th><th class="num">2028</th><th class="num">2029</th></tr></thead><tbody>${lin||`<tr><td colspan="11" class="muted">Nenhum lançamento no filtro.</td></tr>`}</tbody>`;
+  const fora=(CDN.L||[]).filter(x=>!CDN.sel[x.id]).length;const inf=CDN.info&&CDN.info.em?` Última gravação: ${new Date(CDN.info.em).toLocaleString("pt-BR")}${CDN.info.por?" por "+esc(CDN.info.por):""}.`:"";
+  $("#cdn-msg").innerHTML=`Base: ${esc(CDN.base.arquivo||"")} (${esc(CDN.base.base||"")}) · ${CDN.L.length} lançamentos · ${fora} fora dos cadernos.${inf}${cdnMudou()?' <b style="color:var(--warn)">Há alterações não salvas.</b>':""}`;
+  $("#cdn-salvar").disabled=!cdnMudou()}
+async function cdnSalvar(){const b=$("#cdn-salvar");b.disabled=true;b.textContent="Salvando…";
+  try{const ref=S.db.doc("restrito/cadernos_selecao");const atual=await ref.get();const m={...((atual.exists&&atual.data().m)||{})};
+    (CDN.L||[]).forEach(x=>{if(CDN.sel[x.id]===CDN.orig[x.id])return;if(CDN.sel[x.id])delete m[x.id];else m[x.id]=false});
+    const doc={m,em:nowISO(),por:S.meEmail||""};await ref.set(doc);CDN.info=doc;CDN.orig={};(CDN.L||[]).forEach(x=>CDN.sel[x.id]=m[x.id]!==false);CDN.orig={...CDN.sel};toast("Seleção dos cadernos salva.")}
+  catch(e){toast("Não foi possível salvar: "+(e.message||e))}
+  b.textContent="Salvar seleção";cdnDesenhar()}
+document.addEventListener("change",e=>{const t=e.target;if(!t||!t.closest||!t.closest("#v-cdn"))return;if(t.dataset&&t.dataset.cdnId!=null){CDN.sel[t.dataset.cdnId]=t.checked;cdnDesenhar();return}if(["cdn-reg","cdn-ano","cdn-sit"].includes(t.id))cdnDesenhar()});
+document.addEventListener("input",e=>{if(e.target&&e.target.id==="cdn-q")cdnDesenhar()});
+document.addEventListener("click",e=>{const t=e.target;if(!t||!t.id)return;if(t.id==="cdn-salvar")cdnSalvar();else if(t.id==="cdn-todos"||t.id==="cdn-nenhum"){cdnFiltro().forEach(x=>CDN.sel[x.id]=t.id==="cdn-todos");cdnDesenhar()}});
 /* Verificação diária: a partir das 12:30 (hora do computador), o responsável pelo suporte vê o resumo do dia uma vez. */
 const SUP_HORA="12:30";
 function supHoje(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
@@ -3443,9 +3483,9 @@ function setCard(c,on,semSalvar){c.classList.toggle("recolhido",on);const h=c.qu
 const GRP_CARD=[[/^Planejamento fora/i,"ger"],[/^CONFIGURA/i,"imp"],[/^Atualizar bases/i,"imp"],[/^Validar com a estrutura/i,"imp"],[/^Regras por insumo/i,"imp"],[/^Espelho e estrutura/i,"imp"],[/^Acompanhamento/i,"acomp"],[/^Controle de acesso/i,"acc"],[/^Formulário offline/i,"acc"],[/^Solicitações de acesso/i,"acc"],[/^Atribuir obras/i,"acc"]];
 function marcarGrupos(){document.querySelectorAll("#v-adm .card").forEach(c=>{if(c.dataset.grp)return;const h=c.querySelector("h2");const t=h?h.textContent.trim():"";const g=GRP_CARD.find(([re])=>re.test(t));c.dataset.grp=g?g[1]:"imp"})}
 function showTab(t){if(t==="adm")t="acomp";if(t==="sg")t="ger";S.tab=t;
-  const tabOf={sup:"tab-sup",cad:"tab-cad",fill:"tab-fill",acomp:"tab-fill",ind:"tab-ind",ger:"tab-imp",imp:"tab-imp",est:"tab-imp",acc:"tab-adm",reg:"tab-reg"};
+  const tabOf={cdn:"tab-cdn",sup:"tab-sup",cad:"tab-cad",fill:"tab-fill",acomp:"tab-fill",ind:"tab-ind",ger:"tab-imp",imp:"tab-imp",est:"tab-imp",acc:"tab-adm",reg:"tab-reg"};
   document.querySelectorAll("#tabs .tab").forEach(b=>b.setAttribute("aria-selected",String(b.id===tabOf[t])));
-  $("#v-fill").hidden=t!=="fill";$("#v-reg").hidden=t!=="reg";{const ve=$("#v-est");if(ve)ve.hidden=t!=="est"}if(t==="est")abrirEstrutura().catch(e=>{$("#est-res").textContent="Não foi possível carregar: "+(e.message||e)});$("#v-sg").hidden=t!=="ger";{const vc=$("#v-cad");if(vc)vc.hidden=t!=="cad";const tp=$("#tab-pend");if(tp)tp.setAttribute("aria-selected",String(t==="cad"&&!!S.cad&&S.cad.aba==="pend"));if(t==="cad"&&S.cad&&S.cad.aba==="pend")$("#tab-cad").setAttribute("aria-selected","false")}if(t==="cad")abrirCadastros().catch(e=>{$("#cad-msg").textContent="Não foi possível carregar: "+(e.message||e)});$("#v-ind").hidden=t!=="ind";{const vs=$("#v-sup");if(vs)vs.hidden=t!=="sup";if(t==="sup")supInbox().catch(e=>{$("#sup-inbox").textContent="Não foi possível carregar: "+(e.message||e)})}
+  $("#v-fill").hidden=t!=="fill";$("#v-reg").hidden=t!=="reg";{const ve=$("#v-est");if(ve)ve.hidden=t!=="est"}if(t==="est")abrirEstrutura().catch(e=>{$("#est-res").textContent="Não foi possível carregar: "+(e.message||e)});$("#v-sg").hidden=t!=="ger";{const vc=$("#v-cad");if(vc)vc.hidden=t!=="cad";const tp=$("#tab-pend");if(tp)tp.setAttribute("aria-selected",String(t==="cad"&&!!S.cad&&S.cad.aba==="pend"));if(t==="cad"&&S.cad&&S.cad.aba==="pend")$("#tab-cad").setAttribute("aria-selected","false")}if(t==="cad")abrirCadastros().catch(e=>{$("#cad-msg").textContent="Não foi possível carregar: "+(e.message||e)});$("#v-ind").hidden=t!=="ind";{const vn=$("#v-cdn");if(vn)vn.hidden=t!=="cdn";if(t==="cdn")cdnAbrir().catch(e=>{$("#cdn-msg").textContent="Não foi possível carregar: "+(e.message||e)})}{const vs=$("#v-sup");if(vs)vs.hidden=t!=="sup";if(t==="sup")supInbox().catch(e=>{$("#sup-inbox").textContent="Não foi possível carregar: "+(e.message||e)})}
   const adm=["acomp","ger","imp","acc"].includes(t);$("#v-adm").hidden=!adm;
   const sub=$("#orc-sub");if(sub){sub.hidden=!(S.owner&&(t==="fill"||t==="acomp"));sub.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.sub===t)))}
   try{if(window.ORC_HOOKS&&window.ORC_HOOKS.mostrarLog)window.ORC_HOOKS.mostrarLog(t==="acc")}catch(e){}
