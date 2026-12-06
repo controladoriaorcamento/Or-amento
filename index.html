@@ -5798,7 +5798,7 @@ window.addEventListener("beforeunload",e=>{if(cadSujo()){e.preventDefault();e.re
 </script>
 
 <script>
-/* 05/12 (v89): Gerar Caderno Orçamentário (HTML para imprimir/PDF) e Excel, direto do app.
+/* 05/12 (v90): Gerar Caderno Orçamentário (HTML para imprimir/PDF) e Excel, direto do app.
    Fontes: Indicadores (orçamentos 2027–2029 + base 2026), restrito/base_receitas (vendas, distratos, recebimentos),
    restrito/base_emprestimos, restrito/base_quotas, restrito/lanc_fluxo + cadernos_selecao (Custo de Novas Obras), restrito/cidades. */
 const CADG={dados:null};
@@ -5819,14 +5819,14 @@ async function cadCarregar(prog){
   if(!S.indF)S.indF=await fatosIndicadores(S.ind,prog);
   const get=async p=>{try{const d=await S.db.doc(p).get();return d.exists?d.data():null}catch(e){return null}};
   prog&&prog("Lendo bases de receitas, empréstimos e quotas…");
-  const [rec,emp,quo,cid,lf,sel,v3]=await Promise.all(["restrito/base_receitas","restrito/base_emprestimos","restrito/base_quotas","restrito/cidades","restrito/lanc_fluxo","restrito/cadernos_selecao","restrito/base_v3_receitas"].map(get));
-  CADG.dados={F:S.indF,rec,emp,quo,cid:(cid&&cid.m)||{},lf,sel:(sel&&sel.m)||{},v3,em:new Date()};return CADG.dados}
+  const [rec,emp,quo,cid,lf,sel,v3,dirs]=await Promise.all(["restrito/base_receitas","restrito/base_emprestimos","restrito/base_quotas","restrito/cidades","restrito/lanc_fluxo","restrito/cadernos_selecao","restrito/base_v3_receitas","restrito/cadernos_diretorias"].map(get));
+  CADG.dados={F:S.indF,rec,emp,quo,cid:(cid&&cid.m)||{},lf,sel:(sel&&sel.m)||{},v3,dirs,em:new Date()};return CADG.dados}
 /* monta o modelo do caderno para uma regional ("" = consolidado) */
-function cadModelo(reg){const D=CADG.dados;const dir=String(reg||"").startsWith("DIR|")?String(reg).slice(4):"";if(dir)reg="HOLDING/MATRIZ";const R=reg?cadNReg(reg):"";const okR=r=>!R||cadNReg(r)===R;const entDe=f=>R?null:cadNReg(f.reg);
+function cadModelo(reg){const D=CADG.dados;let dirA=null,dir="";const rs=String(reg||"");if(rs.startsWith("DIR|")){dirA=[rs.slice(4)];dir=rs.slice(4)==="Gerente Administrativo"?"Gerente Administrativo · todas as regionais":"Matriz · "+rs.slice(4);reg=rs.slice(4)==="Gerente Administrativo"?"":"HOLDING/MATRIZ"}else if(rs.startsWith("DIRP|")){const nm=rs.slice(5);dirA=Object.entries((D.dirs&&D.dirs.areas)||{}).filter(([a,d])=>d===nm).map(([a])=>a);dir="Diretoria "+nm;reg=""}const R=reg?cadNReg(reg):"";const okR=r=>!R||cadNReg(r)===R;const entDe=f=>R?null:cadNReg(f.reg);
   const z=n=>new Array(n).fill(0);const Y=["2026","2027","2028","2029"];
   const pac={},pacA={},pacE={},areaT={},areaE={},cidP={},men={},det=new Map();const z4=()=>({2026:0,2027:0,2028:0,2029:0});const orcDe=new Map();((S.ind&&S.ind.orcObra)||new Map()).forEach((L,o)=>L.forEach(r=>orcDe.set(r.uid+"|"+o,r.orc||{})));const addA=(p,ar,y,v)=>{pacA[p]=pacA[p]||{};pacA[p][ar]=pacA[p][ar]||{2026:0,2027:0,2028:0,2029:0};pacA[p][ar][y]+=v};CAD_PAC.forEach(p=>{pac[p]={2026:0,2027:0,2028:0,2029:0};men[p]=z(48)});
   const addC=(cid,p,y,v)=>{cidP[cid]=cidP[cid]||{};cidP[cid][p]=cidP[cid][p]||{2026:0,2027:0,2028:0,2029:0};cidP[cid][p][y]+=v};
-  (D.F||[]).forEach(f=>{if(!okR(f.reg))return;if(dir&&f.area!==dir)return;const p=cadPacote(f);const cid=entDe(f)||String(D.cid[f.o]||f.empNome||"Sem cidade").toUpperCase().trim();
+  (D.F||[]).forEach(f=>{if(!okR(f.reg))return;if(dirA&&!dirA.includes(f.area))return;const p=cadPacote(f);const cid=entDe(f)||String(D.cid[f.o]||f.empNome||"Sem cidade").toUpperCase().trim();
     const b=sum(f.h26||[]);pac[p][2026]+=b;addC(cid,p,2026,b);addA(p,f.area||"Sem área",2026,b);const ar=f.area||"Sem área";areaT[ar]=areaT[ar]||z4();areaE[ar]=areaE[ar]||z4();pacE[p]=pacE[p]||z4();areaT[ar][2026]+=b;["2027","2028","2029"].forEach(y=>{const t=sum(f.orc[y]||[]),e=sum((f.esp||{})[y]||[]);areaT[ar][y]+=t;areaE[ar][y]+=e;pacE[p][y]+=e});for(let m=0;m<12;m++)men[p][m]+=+(f.h26||[])[m]||0;
     ["2027","2028","2029"].forEach((y,yi)=>{const a=f.orc[y]||[];const t=sum(a);pac[p][y]+=t;addC(cid,p,y,t);addA(p,f.area||"Sem área",y,t);for(let m=0;m<12;m++)men[p][(yi+1)*12+m]+=+a[m]||0});
     const k=[cid,f.o,f.obraNome,p,f.area,f.Sd,f.Id].join("|");const r=det.get(k)||{cid,o:f.o,obra:f.obraNome,p,area:f.area,sv:f.Sd,ins:f.Id,ger:f.ger,v:z4(),e:z4(),just:""};r.v[2026]+=b;["2027","2028","2029"].forEach(y=>{r.v[y]+=sum(f.orc[y]||[]);r.e[y]+=sum((f.esp||{})[y]||[])});if(!r.just){const od=orcDe.get(f.uid+"|"+f.o)||{};const lb=od.lobs||{};r.just=String(lb[f.P+"|"+f.S+"|"+f.I]||lb[f.I]||"").trim()}det.set(k,r)});
@@ -5844,7 +5844,7 @@ function cadModelo(reg){const D=CADG.dados;const dir=String(reg||"").startsWith(
     cidR[cid]=cidR[cid]||{rec:z(48),vend:z(48),dist:z(48)};l.vend.forEach((v,i)=>cidR[cid].vend[i]+=v||0);l.dist.forEach((v,i)=>cidR[cid].dist[i]+=v||0)});
   /* Empréstimos (fluxo unificado) */
   const em={};((D.emp&&D.emp.linhas)||[]).forEach(e=>{if(dir||!okR(e.reg))return;const k=e.fluxo+" · "+e.classif;em[k]=em[k]||z(48);e.m.forEach((v,i)=>em[k][i]+=v||0)});
-  return {dir,ent:R?"Cidade":"Regional",reg:dir?"Matriz · "+dir:(reg||"Consolidado"),pac,pacA,pacE,areaT,areaE,cidP,men,det:[...det.values()],lanc,quo,rc,rn,vd,cidR,em}}
+  return {dir,ent:R?"Cidade":"Regional",reg:dir||(reg||"Consolidado"),dirAreas:dirA||[],pac,pacA,pacE,areaT,areaE,cidP,men,det:[...det.values()],lanc,quo,rc,rn,vd,cidR,em}}
 const cadAno=(a,y)=>sum(a.slice((+y-2026)*12,(+y-2025)*12));
 const cadMi=v=>(v/1e6).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
 const cadVar=(a,b)=>!b?"–":((a/b-1)*100).toLocaleString("pt-BR",{maximumFractionDigits:1})+"%";
@@ -6040,12 +6040,12 @@ function cadExcel(reg){const M=cadModelo(reg);const Y=["2026","2027","2028","202
   add("Base_detalhe",[["Cidade","Obra","Nome da obra","Pacote","Área","Serviço","Insumo",...Y],...M.det.map(r=>[r.cid,r.o,r.obra,r.p,r.area,r.sv,r.ins,...Y.map(y=>Math.round(r.v[y]*100)/100)])],[18,12,30,24,20,30,40,14,14,14,14]);
   return XLSX.write(wb,{type:"array",bookType:"xlsx",compression:true})}
 async function cadGerar(tipo){const m=$("#cdn-gmsg");const reg=$("#cdn-greg").value;const b=$(tipo==="xls"?"#cdn-gxls":"#cdn-gpdf");b.disabled=true;
-  try{if(!CADG.dados)await cadCarregar(t=>m.textContent=t);const nm=(String(reg).startsWith("DIR|")?"MATRIZ_"+reg.slice(4):(reg?cadNReg(reg):"CONSOLIDADO")).replace(/\s+/g,"_");
+  try{if(!CADG.dados)await cadCarregar(t=>m.textContent=t);const nm=(String(reg).startsWith("DIRP|")?"DIRETORIA_"+reg.slice(5):String(reg).startsWith("DIR|")?"MATRIZ_"+reg.slice(4):(reg?cadNReg(reg):"CONSOLIDADO")).replace(/\s+/g,"_");
     if(tipo==="xls"){const data=cadExcel(reg);await S.dl.save({filename:`Caderno_2027_${nm}.xlsx`,data:new Uint8Array(data)});m.textContent="Excel gerado."}
     else{const w=window.open("","_blank");if(!w){m.textContent="Libere pop-ups para abrir o caderno.";return}w.document.open();w.document.write(cadHtml(reg));w.document.close();m.textContent="Caderno aberto em nova aba – use Imprimir / salvar PDF."}}
   catch(e){console.error(e);m.textContent="Não foi possível gerar: "+(e.message||e)}finally{b.disabled=false}}
 async function cadPrepUI(){const sel=$("#cdn-greg");if(!sel||sel.dataset.ok)return;sel.dataset.ok="1";if(!S.regObra){try{const rd=await S.db.doc("regras/regional_obra").get();S.regObra=rd.exists?(rd.data().m||null):null}catch(e){}}const regs=[...new Set(Object.values(S.regObra||{}))].filter(Boolean).sort();
-  const dirs=["Controladoria","Engenharia","Gente & Gestão","Gerente Administrativo","Jurídico","Marketing","Novos Negocios","Obras Corporativas","Projetos","Segurança do Trabalho","TI"];sel.innerHTML=`<option value="">Consolidado (todas)</option><optgroup label="Regionais">`+regs.map(r=>`<option>${esc(r)}</option>`).join("")+`</optgroup><optgroup label="Matriz · Diretorias">`+dirs.map(d=>`<option value="DIR|${esc(d)}">Matriz · ${esc(d)}</option>`).join("")+`</optgroup>`}
+  let cd=null;try{const x=await S.db.doc("restrito/cadernos_diretorias").get();cd=x.exists?x.data():null}catch(e){}const A=(cd&&cd.areas)||{};const dirs=[...new Set(Object.values(A).filter(Boolean))].sort();sel.innerHTML=`<option value="">Consolidado (todas)</option><optgroup label="Regionais">`+regs.map(r=>`<option>${esc(r)}</option>`).join("")+`</optgroup><optgroup label="Diretorias da Matriz">`+dirs.map(d=>`<option value="DIRP|${esc(d)}">Diretoria ${esc(d)} · ${esc(Object.keys(A).filter(a=>A[a]===d).join(", "))}</option>`).join("")+`<option value="DIR|Gerente Administrativo">Gerente Administrativo (todas as regionais)</option></optgroup>`}
 document.addEventListener("click",e=>{const t=e.target;if(!t||!t.id)return;if(t.id==="cdn-gpdf")cadGerar("pdf");else if(t.id==="cdn-gxls")cadGerar("xls");else if(t.id==="cdn-gatual"){CADG.dados=null;S.ind=null;S.indF=null;$("#cdn-gmsg").textContent="Dados serão recarregados na próxima geração."}});
 window.cadHtml=cadHtml;window.cadCarregar=cadCarregar;window.cadExcel=cadExcel;
 </script>
