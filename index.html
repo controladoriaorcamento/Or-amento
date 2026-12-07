@@ -5798,16 +5798,16 @@ window.addEventListener("beforeunload",e=>{if(cadSujo()){e.preventDefault();e.re
 </script>
 
 <script>
-/* 05/12 (v91): Gerar Caderno Orçamentário (HTML para imprimir/PDF) e Excel, direto do app.
+/* 05/12 (v92): Gerar Caderno Orçamentário (HTML para imprimir/PDF) e Excel, direto do app.
    Fontes: Indicadores (orçamentos 2027–2029 + base 2026), restrito/base_receitas (vendas, distratos, recebimentos),
    restrito/base_emprestimos, restrito/base_quotas, restrito/lanc_fluxo + cadernos_selecao (Custo de Novas Obras), restrito/cidades. */
 const CADG={dados:null};
-const CAD_PAC=["Custos de Obras","Pessoas","Máquinas e Equipamentos","Administrativo","Comercial e Marketing","Investimentos em TI","Investimentos","Despesas com Vendas","Distribuição de Dividendos"];
+const CAD_PAC=["Custos de Obras","Pessoas","Máquinas e Equipamentos","Administrativo","Comercial e Marketing","Investimentos em TI","Investimentos","Novos Negócios","Despesas com Vendas","Distribuição de Dividendos"];
 const cadNReg=r=>String(r||"Sem regional").toUpperCase().replace(/^REGIONAL\s+/,"").trim();
 function cadPacote(f){const a=f.area||"",S=f.S||"",d=(f.Sd||"").toUpperCase(),ob=String(f.o||"").split("-")[1]||"",tb=String(f.tipo||"");
   if(a==="TI")return "Investimentos em TI";
   if(ob==="81501"||S==="S04565"||S==="S04566")return "Distribuição de Dividendos";
-  if(/^76/.test(ob)||/^76/.test(tb)||a==="Obras Corporativas")return "Investimentos";
+  if(/^761/.test(ob))return "Novos Negócios";if(["76000","76200","76300","76400","76500"].includes(ob)||a==="Obras Corporativas")return "Investimentos";
   if(S==="S04460"||S==="S30455"||S==="S04456"||S==="S04472"||/IPTU|COBRANCA|CARTEIRA|CORRETAGEM|COMISS|DISTRATO/.test(d))return "Despesas com Vendas";
   if(a==="Gente & Gestão"||a==="Segurança do Trabalho"||/FOLHA|SALARIO|BENEFIC|ENCARGOS/.test(d))return "Pessoas";
   if(/CENTRAL DE MAQUINA|MAQUINAS E EQUIP/.test(d))return "Máquinas e Equipamentos";
