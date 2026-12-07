@@ -1211,7 +1211,12 @@ document.addEventListener("click",e=>{const t=e.target;if(!t)return;if(t.id==="b
 async function v3Salvar(V,cidE,arquivo){const FL=[],fi={};const sp=a=>(a||[]).some(v=>v)?a.map(v=>Math.round((+v||0)*100)/100):0;
  const rows=Object.entries(V).map(([ch,x])=>{const k=x.fl.join("\u0001");if(!(k in fi)){fi[k]=FL.length;FL.push(x.fl)}return [ch,fi[k],sp(x.a27),sp(x.p27),sp(x.m28)]});
  const N=4000,partes=Math.ceil(rows.length/N),em=nowISO();for(let i=0;i<partes;i++)await S.db.doc("restrito/v3/p"+i).set({r:rows.slice(i*N,(i+1)*N),em});
- await S.db.doc("restrito/v3_idx").set({fl:FL,cidE:cidE||{},partes,linhas:rows.length,arquivo:arquivo||"",atualizadoEm:em,por:await quemSou()})}
+ await S.db.doc("restrito/v3_idx").set({fl:FL,cidE:cidE||{},partes,linhas:rows.length,arquivo:arquivo||"",atualizadoEm:em,por:await quemSou()});
+ /* 07/12 (v94): resumo do caixa para o Excel dos cadernos (empresa-obra|serviço|insumo|nível|2027|2028) – evita baixar a V3 inteira */
+ try{const g={};Object.entries(V).forEach(([ch,x])=>{const p=ch.split("-");if(p.length<5)return;const eo=p[0]+"-"+p[1],si=p[p.length-2]+"|"+p[p.length-1];const sm=a=>(a||[]).reduce((s,v)=>s+Math.abs(+v||0),0);
+   const a27=sm(x.a27),v27=a27>0?a27:sm(x.p27),v28=sm(x.m28);const k=eo+"\u0001"+si;const q=g[k]=g[k]||{eo,si,fi:fi[x.fl.join("\u0001")],v27:0,v28:0};q.v27+=v27;q.v28+=v28});
+  const o={};Object.values(g).filter(q=>q.v27+q.v28>0).sort((a,b)=>a.si.localeCompare(b.si)).forEach(q=>{o[q.eo]=(o[q.eo]?o[q.eo]+";":"")+q.si+"|"+q.fi+"|"+(Math.round(q.v27*100)/100)+"|"+(Math.round(q.v28*100)/100)});
+  await S.db.doc("restrito/cad_caixa").set({fl:FL,o,v3em:em,em:nowISO()});if(typeof CADG!=="undefined")CADG.dados=null}catch(e){console.error("cad_caixa",e)}}
 async function v3Carregar(){const ix=await S.db.doc("restrito/v3_idx").get();if(!ix.exists)return null;const I=ix.data();const V={};const z=a=>Array.isArray(a)?a:Array(12).fill(0);
  const ps=await Promise.all(Array.from({length:I.partes||0},(_,i)=>S.db.doc("restrito/v3/p"+i).get()));
  ps.forEach(d=>{if(!d.exists)return;(d.data().r||[]).forEach(([ch,f,a,p,m])=>{V[ch]={fl:I.fl[f]||["","","",""],a27:z(a),p27:z(p),m28:z(m)}})});return {V,cidE:I.cidE||{},info:I}}
@@ -5798,7 +5803,7 @@ window.addEventListener("beforeunload",e=>{if(cadSujo()){e.preventDefault();e.re
 </script>
 
 <script>
-/* 05/12 (v93): Gerar Caderno Orçamentário (HTML para imprimir/PDF) e Excel, direto do app.
+/* 05/12 (v94): Gerar Caderno Orçamentário (HTML para imprimir/PDF) e Excel, direto do app.
    Fontes: Indicadores (orçamentos 2027–2029 + base 2026), restrito/base_receitas (vendas, distratos, recebimentos),
    restrito/base_emprestimos, restrito/base_quotas, restrito/lanc_fluxo + cadernos_selecao (Custo de Novas Obras), restrito/cidades. */
 const CADG={dados:null};
@@ -5819,8 +5824,8 @@ async function cadCarregar(prog){
   if(!S.indF)S.indF=await fatosIndicadores(S.ind,prog);
   const get=async p=>{try{const d=await S.db.doc(p).get();return d.exists?d.data():null}catch(e){return null}};
   prog&&prog("Lendo bases de receitas, empréstimos e quotas…");
-  const [rec,emp,quo,cid,lf,sel,v3,dirs]=await Promise.all(["restrito/base_receitas","restrito/base_emprestimos","restrito/base_quotas","restrito/cidades","restrito/lanc_fluxo","restrito/cadernos_selecao","restrito/base_v3_receitas","restrito/cadernos_diretorias"].map(get));
-  CADG.dados={F:S.indF,rec,emp,quo,cid:(cid&&cid.m)||{},lf,sel:(sel&&sel.m)||{},v3,dirs,em:new Date()};return CADG.dados}
+  const [rec,emp,quo,cid,lf,sel,v3,dirs,cx]=await Promise.all(["restrito/base_receitas","restrito/base_emprestimos","restrito/base_quotas","restrito/cidades","restrito/lanc_fluxo","restrito/cadernos_selecao","restrito/base_v3_receitas","restrito/cadernos_diretorias","restrito/cad_caixa"].map(get));
+  CADG.dados={F:S.indF,rec,emp,quo,cid:(cid&&cid.m)||{},lf,sel:(sel&&sel.m)||{},v3,dirs,cx,em:new Date()};return CADG.dados}
 /* monta o modelo do caderno para uma regional ("" = consolidado) */
 function cadModelo(reg){const D=CADG.dados;let dirA=null,dir="";const rs=String(reg||"");if(rs.startsWith("DIR|")){dirA=[rs.slice(4)];dir=rs.slice(4)==="Gerente Administrativo"?"Gerente Administrativo · todas as regionais":"Matriz · "+rs.slice(4);reg=rs.slice(4)==="Gerente Administrativo"?"":"HOLDING/MATRIZ"}else if(rs.startsWith("DIRP|")){const nm=rs.slice(5);dirA=Object.entries((D.dirs&&D.dirs.areas)||{}).filter(([a,d])=>d===nm).map(([a])=>a);dir="Diretoria "+nm;reg=""}const semEnt=!!dir&&rs!=="DIRP|Robson";const R=reg?cadNReg(reg):"";const okR=r=>!R||cadNReg(r)===R;const entDe=f=>R?null:cadNReg(f.reg);
   const z=n=>new Array(n).fill(0);const Y=["2026","2027","2028","2029"];
@@ -5829,9 +5834,9 @@ function cadModelo(reg){const D=CADG.dados;let dirA=null,dir="";const rs=String(
   (D.F||[]).forEach(f=>{if(!okR(f.reg))return;if(dirA&&!dirA.includes(f.area))return;const p=cadPacote(f);const cid=entDe(f)||String(D.cid[f.o]||f.empNome||"Sem cidade").toUpperCase().trim();
     const b=sum(f.h26||[]);pac[p][2026]+=b;addC(cid,p,2026,b);addA(p,f.area||"Sem área",2026,b);const ar=f.area||"Sem área";areaT[ar]=areaT[ar]||z4();areaE[ar]=areaE[ar]||z4();pacE[p]=pacE[p]||z4();areaT[ar][2026]+=b;["2027","2028","2029"].forEach(y=>{const t=sum(f.orc[y]||[]),e=sum((f.esp||{})[y]||[]);areaT[ar][y]+=t;areaE[ar][y]+=e;pacE[p][y]+=e});for(let m=0;m<12;m++)men[p][m]+=+(f.h26||[])[m]||0;
     ["2027","2028","2029"].forEach((y,yi)=>{const a=f.orc[y]||[];const t=sum(a);pac[p][y]+=t;addC(cid,p,y,t);addA(p,f.area||"Sem área",y,t);for(let m=0;m<12;m++)men[p][(yi+1)*12+m]+=+a[m]||0});
-    const k=[cid,f.o,f.obraNome,p,f.area,f.Sd,f.Id].join("|");const r=det.get(k)||{cid,o:f.o,obra:f.obraNome,p,area:f.area,sv:f.Sd,ins:f.Id,ger:f.ger,v:z4(),e:z4(),just:""};r.v[2026]+=b;["2027","2028","2029"].forEach(y=>{r.v[y]+=sum(f.orc[y]||[]);r.e[y]+=sum((f.esp||{})[y]||[])});if(!r.just){const od=orcDe.get(f.uid+"|"+f.o)||{};const lb=od.lobs||{};r.just=String(lb[f.P+"|"+f.S+"|"+f.I]||lb[f.I]||"").trim()}det.set(k,r)});
+    const k=[cid,f.o,f.obraNome,p,f.area,f.Sd,f.Id].join("|");const r=det.get(k)||{cid,o:f.o,obra:f.obraNome,emp:f.emp,empNome:f.empNome,reg:f.reg,S:f.S,I:f.I,p,area:f.area,sv:f.Sd,ins:f.Id,ger:f.ger,v:z4(),e:z4(),just:""};r.v[2026]+=b;["2027","2028","2029"].forEach(y=>{r.v[y]+=sum(f.orc[y]||[]);r.e[y]+=sum((f.esp||{})[y]||[])});if(!r.just){const od=orcDe.get(f.uid+"|"+f.o)||{};const lb=od.lobs||{};r.just=String(lb[f.P+"|"+f.S+"|"+f.I]||lb[f.I]||"").trim()}det.set(k,r)});
   /* Custo de Novas Obras (Landbank) – só os "Considerar" da aba Cadernos */
-  const lanc=[];((D.lf&&D.lf.L)||[]).forEach(r=>{if(dir||!okR(r[1])||D.sel[r[0]]===false)return;const a=[(r[11]||0)+(r[12]||0),(r[13]||0)+(r[14]||0),(r[15]||0)+(r[16]||0)];lanc.push({nome:r[2],lanc:r[4],a});
+  const lanc=[];((D.lf&&D.lf.L)||[]).forEach(r=>{if(dir||!okR(r[1])||D.sel[r[0]]===false)return;const a=[(r[11]||0)+(r[12]||0),(r[13]||0)+(r[14]||0),(r[15]||0)+(r[16]||0)];lanc.push({nome:r[2],lanc:r[4],reg:r[1],a});
     a.forEach((v,i)=>{const y=String(2027+i);pac["Custos de Obras"][y]+=v;addA("Custos de Obras","Custo de Novas Obras (Landbank)",y,v);addC(R?String(r[2]||"Lançamentos").toUpperCase():cadNReg(r[1]),"Custos de Obras",y,v);for(let m=0;m<12;m++)men["Custos de Obras"][(i+1)*12+m]+=v/12})});
   /* Quotas (compra de quotas/áreas): mostradas no fluxo unificado, fora dos pacotes de operação */
   const quo=dir?[]:((D.quo&&D.quo.linhas)||[]).filter(q=>okR(q.reg));
@@ -5844,7 +5849,7 @@ function cadModelo(reg){const D=CADG.dados;let dirA=null,dir="";const rs=String(
     cidR[cid]=cidR[cid]||{rec:z(48),vend:z(48),dist:z(48)};l.vend.forEach((v,i)=>cidR[cid].vend[i]+=v||0);l.dist.forEach((v,i)=>cidR[cid].dist[i]+=v||0)});
   /* Empréstimos (fluxo unificado) */
   const em={};((D.emp&&D.emp.linhas)||[]).forEach(e=>{if(dir||!okR(e.reg))return;const k=e.fluxo+" · "+e.classif;em[k]=em[k]||z(48);e.m.forEach((v,i)=>em[k][i]+=v||0)});
-  return {semEnt,dir,ent:R?"Cidade":"Regional",reg:dir||(reg||"Consolidado"),dirAreas:dirA||[],pac,pacA,pacE,areaT,areaE,cidP,men,det:[...det.values()],lanc,quo,rc,rn,vd,cidR,em}}
+  return {okR,R,dirA,v3L:((D.v3&&D.v3.linhas)||[]).filter(l=>okR(l.reg)&&!semEnt),empL:((D.emp&&D.emp.linhas)||[]).filter(e=>!dir&&okR(e.reg)),semEnt,dir,ent:R?"Cidade":"Regional",reg:dir||(reg||"Consolidado"),dirAreas:dirA||[],pac,pacA,pacE,areaT,areaE,cidP,men,det:[...det.values()],lanc,quo,rc,rn,vd,cidR,em}}
 const cadAno=(a,y)=>sum(a.slice((+y-2026)*12,(+y-2025)*12));
 const cadMi=v=>(v/1e6).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
 const cadVar=(a,b)=>!b?"–":((a/b-1)*100).toLocaleString("pt-BR",{maximumFractionDigits:1})+"%";
@@ -6035,33 +6040,50 @@ table{width:100%;border-collapse:collapse;font-size:7.7pt;margin:4px 0 10px}th{b
   if(!M.dir)h+=S2([7,"Estoque","Estoque de lotes",""],`${pend("base de estoque ainda não inserida. Quando a base for enviada, esta seção mostra o estoque por cidade e empreendimento (unidades e VGV), giro de vendas e meses de estoque.")}<div class="kpis">${kpi("Unidades em estoque","—","a completar")}${kpi("VGV em estoque","—","a completar")}${kpi("Meses de estoque","—","estoque ÷ vendas/mês")}${kpi("Giro 2027","—","vendas ÷ estoque")}</div>${tbl([M.ent,"Empreendimento","Unidades","VGV (R$)","Vendas/mês","Meses de estoque"],[["—","aguardando base","—","—","—","—"]])}`);
   h+=`</div></body></html>`;return h}
 
-function cadExcel(reg){const M=cadModelo(reg);const Y=["2026","2027","2028","2029"];const wb=XLSX.utils.book_new();const R2=v=>Math.round((+v||0)*100)/100;
-  const add=(nm,aoa,cols)=>{const ws=XLSX.utils.aoa_to_sheet(aoa);if(cols)ws["!cols"]=cols.map(w=>({wch:w}));if(aoa.length>1)ws["!autofilter"]={ref:"A1:"+XLSX.utils.encode_col(aoa[0].length-1)+aoa.length};ws["!freeze"]={xSplit:1,ySplit:1};XLSX.utils.book_append_sheet(wb,ws,nm)};
-  const meses=[];Y.forEach(y=>["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"].forEach(m=>meses.push(m+"/"+y.slice(2))));
-  const opP=CAD_PAC.filter(p=>p!=="Distribuição de Dividendos");const tot=y=>opP.reduce((s,p)=>s+M.pac[p][y],0);const Z=()=>new Array(48).fill(0);
-  const rec=y=>Object.values(M.rc).reduce((s,a)=>s+cadAno(a,y),0);const vd=k=>M.vd[k]||Z();const div=y=>M.pac["Distribuição de Dividendos"][y];
-  const res=[["Caderno Orçamentário 2027–2029 · "+M.reg],["Gerado em "+new Date().toLocaleString("pt-BR")+" · valores em R$"],[],["Indicador","Tipo","Base 2026","2027","2028","2029","Var 27×26"]];
-  const lr=(n,t,f)=>res.push([n,t,...Y.map(y=>R2(f(y))),f(2026)?R2((f(2027)/f(2026)-1)*100)+"%":""]);
-  if(!M.semEnt){lr("Vendas (R$)","ENTRADA",y=>cadAno(vd("Vendas (R$)"),y));lr("Vendas (unidades)","",y=>cadAno(vd("Vendas (qtd)"),y));lr("Receitas (Fluxo V3)","ENTRADA",rec);lr("Distratos (R$)","SAÍDA",y=>cadAno(vd("Distratos (R$)"),y))}
-  lr("Saídas operação","SAÍDA",tot);lr("Distribuição de lucros","SAÍDA",div);if(!M.semEnt)res.push(["% Saídas ÷ Receitas","",...Y.map(y=>rec(y)?R2(tot(y)/rec(y)*100)+"%":"")]);
-  add("Resumo",res,[34,10,16,16,16,16,12]);
-  add("Pacotes",[["Pacote (SAÍDA)","Base 2026",...Y.slice(1),"Sistema 2027","Sistema 2028"],...CAD_PAC.map(p=>[p,...Y.map(y=>R2(M.pac[p][y])),R2((M.pacE[p]||{})[2027]),R2((M.pacE[p]||{})[2028])])],[30,16,16,16,16,16,16]);
-  add("Mensal_Pacotes",[["Pacote (SAÍDA)",...meses],...CAD_PAC.map(p=>[p,...(M.men[p]||Z()).map(R2)])],[30,...meses.map(()=>12)]);
-  const pa=[["Pacote","Área","Base 2026",...Y.slice(1)]];Object.entries(M.pacA).forEach(([p,o])=>Object.entries(o).forEach(([a,v])=>pa.push([p,a,...Y.map(y=>R2(v[y]))])));add("Pacote_Area",pa,[28,28,16,16,16,16]);
-  add("Areas",[["Área","Base 2026","2027","2028","2029","Sistema 2027","Sistema 2028"],...Object.entries(M.areaT).map(([a,v])=>[a,...Y.map(y=>R2(v[y])),R2((M.areaE[a]||{})[2027]),R2((M.areaE[a]||{})[2028])])],[28,16,16,16,16,16,16]);
-  const as={};M.det.forEach(r=>{const k=(r.area||"")+"|"+(r.sv||"");const o=as[k]=as[k]||{a:r.area,s:r.sv,v:{2026:0,2027:0,2028:0,2029:0},e:{2027:0,2028:0}};Y.forEach(y=>o.v[y]+=r.v[y]);o.e[2027]+=r.e[2027]||0;o.e[2028]+=r.e[2028]||0});
-  add("Area_Servico",[["Área","Serviço","Base 2026","2027","2028","2029","Sistema 2027","Sistema 2028"],...Object.values(as).sort((a,b)=>b.v[2027]-a.v[2027]).map(o=>[o.a,o.s,...Y.map(y=>R2(o.v[y])),R2(o.e[2027]),R2(o.e[2028])])],[24,36,14,14,14,14,14,14]);
-  const cr=[[M.ent,"Pacote",...Y]];Object.entries(M.cidP).forEach(([c,o])=>Object.entries(o).forEach(([p,v])=>cr.push([c,p,...Y.map(y=>R2(v[y]))])));add(M.ent+"_Pacote",cr,[26,28,14,14,14,14]);
-  if(!M.semEnt){const ents=Object.keys(M.cidR).map(c=>{const r=M.cidR[c].rec;const so=y=>opP.reduce((s,p)=>s+(((M.cidP[c]||{})[p]||{})[y]||0),0);return [c,R2(cadAno(r,2026)),R2(cadAno(r,2027)),R2(cadAno(r,2028)),R2(cadAno(M.cidR[c].vend,2027)),R2(cadAno(M.cidR[c].dist,2027)),R2(so(2027)),cadAno(r,2027)?R2(so(2027)/cadAno(r,2027)*100):"",R2(cadAno(r,2027)-so(2027))]}).sort((a,b)=>b[2]-a[2]);
-    add("Comparacao_Entidades",[[M.ent,"Receita 2026","Receita 2027","Receita 2028","Vendas 2027","Distratos 2027","Saídas op. 2027","% Saídas/Receita 2027","Resultado 2027"],...ents],[26,14,14,14,14,14,14,14,14]);
-    add("Receitas_Mensal",[[M.ent,"Item",...meses],...Object.entries(M.cidR).flatMap(([c,o])=>[[c,"Receitas V3 (ENTRADA)",...o.rec.map(R2)],[c,"Vendas (R$)",...o.vend.map(R2)],[c,"Distratos (R$)",...o.dist.map(R2)]])],[24,22,...meses.map(()=>12)]);
-    add("Receitas_Conta",[["Conta / projeção (ENTRADA)",...meses],...Object.entries(M.rc).map(([k,a])=>["V3 · "+k,...a.map(R2)]),...Object.entries(M.rn).map(([k,a])=>["Projeção · "+k,...a.map(R2)])],[40,...meses.map(()=>12)])}
-  const D=M.det.filter(r=>r.p!=="Distribuição de Dividendos");const dl=r=>[r.cid,r.o,r.obra,r.area,r.sv,r.ins,R2(r.v[2026]),R2(r.v[2027]),R2(r.e[2027]),R2(r.v[2027]-r.v[2026]),R2(r.v[2027]-r.e[2027]),r.just||""];
-  add("Principais_Diferencas",[[M.ent,"Obra","Nome da obra","Área","Serviço","Insumo","Base 2026","2027","Sistema 2027","Dif. 27×26","Dif. 27×Sistema","Justificativa"],...[...D].sort((a,b)=>Math.abs(b.v[2027]-b.v[2026])-Math.abs(a.v[2027]-a.v[2026])).slice(0,100).map(dl)],[18,12,28,20,28,36,14,14,14,14,14,60]);
-  if(!M.semEnt&&Object.keys(M.em).length)add("Emprestimos",[["Movimento",...meses],...Object.entries(M.em).map(([k,a])=>[k,...a.map(R2)])],[40,...meses.map(()=>12)]);
-  if(M.quo.length)add("Quotas",[["Regional","Cidade","Empresa","Obra",...meses],...M.quo.map(q=>[q.reg,q.cid,q.empNome||q.emp,q.obra,...q.m])],[18,16,30,8,...meses.map(()=>12)]);
-  if(M.lanc.length)add("Landbank",[["Empreendimento","Lançamento","2027","2028","2029"],...M.lanc.map(l=>[l.nome,l.lanc,...l.a])],[40,12,14,14,14]);
-  add("Base_detalhe",[[M.ent,"Obra","Nome da obra","Pacote","Área","Serviço","Insumo","Gerente",...Y,"Sistema 2027","Sistema 2028","Justificativa"],...M.det.map(r=>[r.cid,r.o,r.obra,r.p,r.area,r.sv,r.ins,r.ger||"",...Y.map(y=>R2(r.v[y])),R2(r.e[2027]),R2(r.e[2028]),r.just||""])],[18,12,30,24,20,30,40,20,14,14,14,14,14,14,60]);
+/* 07/12 (v94): Excel = uma base única para tabela dinâmica: Valor Orçado (app) e Valor Caixa (Fluxo V3) na mesma linha,
+   com Fluxo_Tipo / Fluxo_Conta / Fluxo_SubConta / Fluxo_Descricao. Caixa vem de restrito/cad_caixa (resumo da V3 por empresa-obra-serviço-insumo). */
+function cadCaixaMapa(){const D=CADG.dados;if(D._cxm)return D._cxm;const cx=D.cx||{};const fl=cx.fl||[];const m=new Map();
+  Object.entries(cx.o||{}).forEach(([eo,t])=>String(t).split(";").forEach(x=>{if(!x)return;const p=x.split("|");m.set(eo+"|"+p[0]+"|"+p[1],{eo,S:p[0],I:p[1],fl:fl[+p[2]]||["","","",""],v27:+p[3]||0,v28:+p[4]||0})}));
+  const flS=new Map();m.forEach(c=>{const k=c.eo+"|"+c.S;if(!flS.has(k))flS.set(k,c.fl)});const flS2=new Map();m.forEach(c=>{if(!flS2.has(c.S))flS2.set(c.S,c.fl)});
+  D._cxm={m,flS,flS2,v3em:cx.v3em||"",em:cx.em||""};return D._cxm}
+function cadExcel(reg){const M=cadModelo(reg);const D=CADG.dados;const R2=v=>Math.round((+v||0)*100)/100;const X=cadCaixaMapa();const Y=["2026","2027","2028","2029"];
+  const regO=o=>{try{return typeof regDe==="function"?regDe(o):""}catch(e){return ""}};const cat=o=>((S.ind&&S.ind.catBy&&S.ind.catBy.get(o))||(S.catMap&&S.catMap.get(o))||[]);
+  const dS={},dI={};(D.F||[]).forEach(f=>{if(f.S&&f.Sd&&!dS[f.S])dS[f.S]=f.Sd;if(f.I&&f.Id&&!dI[f.I])dI[f.I]=f.Id});
+  const cab=["Origem","Entrada/Saída","Regional",M.ent,"Empresa","Nome da empresa","Obra","Nome da obra","Pacote","Área","Cód. serviço","Serviço","Cód. insumo","Insumo","Gerente","Fluxo_Tipo","Fluxo_Conta","Fluxo_SubConta","Fluxo_Descricao","Ano","Valor Orçado","Valor Caixa","Orçado − Caixa","Base 2026 (realizado)","Sistema (espelho ERP)","Justificativa"];
+  const B=[cab];const linha=(o,ano,vo,vc,b26,es)=>{if(!(vo||vc||b26||es))return;B.push([o.orig,o.es,o.reg||"",o.ent||"",o.emp?(/^\d+$/.test(o.emp)?+o.emp:o.emp):"",o.empN||"",o.ob?(/^\d+$/.test(o.ob)?+o.ob:o.ob):"",o.obN||"",o.p||"",o.area||"",o.S||"",o.Sd||"",o.I||"",o.Id||"",o.ger||"",...(o.fl||["","","",""]),+ano,R2(vo),R2(vc),R2(vo-vc),R2(b26),R2(es),o.just||""])};
+  const usados=new Set();const eoSdir=new Map();
+  /* 1) Orçamento do app (SAÍDA) + caixa da mesma empresa-obra-serviço-insumo */
+  M.det.forEach(r=>{const eo=r.o;const k=eo+"|"+r.S+"|"+r.I;const c=X.m.get(k);let cx={2027:0,2028:0};if(c&&!usados.has(k)){usados.add(k);cx={2027:c.v27,2028:c.v28}}
+    if(M.dirA)eoSdir.set(eo+"|"+r.S,r.area);const [emp,ob]=String(eo).split("-");
+    const fl=c?c.fl:(X.flS.get(eo+"|"+r.S)||X.flS2.get(r.S)||["(sem nível no fluxo)","","",""]);
+    const o={orig:c?"Orçamento + Caixa":"Orçamento (app)",es:"SAÍDA",reg:cadNReg(r.reg||regO(eo)),ent:r.cid,emp,empN:r.empNome||cat(eo)[7]||"",ob,obN:r.obra,p:r.p,area:r.area,S:r.S,Sd:r.sv,I:r.I,Id:r.ins,ger:r.ger,fl,just:r.just};
+    linha(o,2026,0,0,r.v[2026],0);["2027","2028","2029"].forEach(y=>linha(o,y,r.v[y],cx[y]||0,0,r.e[y]||0))});
+  /* 2) Só no caixa (V3) – não planejado no app, dentro do escopo */
+  X.m.forEach((c,k)=>{if(usados.has(k))return;const eo=c.eo;let area="(não planejado no app)";
+    if(M.dirA){const a=eoSdir.get(eo+"|"+c.S);if(!a)return;area=a+" (não planejado no app)"}else{const rg=regO(eo);if(M.R&&cadNReg(rg)!==M.R)return}
+    const [emp,ob]=eo.split("-");const ct=cat(eo);const rg=cadNReg(regO(eo));const Sd=dS[c.S]||"",Id=dI[c.I]||"";
+    const o={orig:"Caixa (V3) – só no fluxo",es:"SAÍDA",reg:rg,ent:M.R?String(D.cid[eo]||ct[7]||"Sem cidade").toUpperCase():rg,emp,empN:ct[7]||"",ob,obN:ct[2]||"",p:cadPacote({area:"",S:c.S,Sd,o:eo}),area,S:c.S,Sd,I:c.I,Id,fl:c.fl};
+    linha(o,2027,0,c.v27,0,0);linha(o,2028,0,c.v28,0,0)});
+  /* 3) Custo de Novas Obras (Landbank) – orçado */
+  M.lanc.forEach(l=>{const o={orig:"Orçamento – Custo de Novas Obras (Landbank)",es:"SAÍDA",reg:cadNReg(l.reg),ent:M.R?String(l.nome||"").toUpperCase():cadNReg(l.reg),obN:l.nome,p:"Custos de Obras",area:"Custo de Novas Obras (Landbank)",Sd:"Lançamento "+(l.lanc||""),fl:["2. SAÍDAS (-)","2.07 CUSTOS DE OBRA","2.7.2 CUSTOS DE OBRAS NÃO INICIADAS",""]};
+    l.a.forEach((v,i)=>linha(o,2027+i,v,0,0,0))});
+  /* 4) Entradas e movimentos só de caixa: receitas (V3), empréstimos, quotas */
+  M.v3L.forEach(l=>{const rg=cadNReg(l.reg);const o={orig:"Caixa (V3) – receitas",es:"ENTRADA",reg:rg,ent:M.R?String(l.cid||"Sem cidade").toUpperCase():rg,p:"Receitas",area:"Receitas",Sd:l.sub,fl:["1. ENTRADAS (+)",l.conta,l.sub,l.sub]};
+    Y.forEach(y=>{const v=cadAno(l.m,y);if(y==="2026")linha(o,y,0,0,v,0);else linha(o,y,0,v,0,0)})});
+  M.empL.forEach(e=>{const ent=/ENTRADA/i.test(e.fluxo);const rg=cadNReg(e.reg);const o={orig:"Caixa – empréstimos",es:ent?"ENTRADA":"SAÍDA",reg:rg,ent:M.R?String(e.empNome||"").toUpperCase():rg,emp:e.emp,empN:e.empNome,p:"Empréstimos",area:e.classif||"",Sd:e.desc,I:e.conta,fl:[ent?"1. ENTRADAS (+)":"2. SAÍDAS (-)",ent?"Empréstimos (entrada)":"2.11 EMPRÉSTIMOS E FINANCIAMENTOS DE TERCEIROS",e.classif||"",e.desc||""],just:e.status||""};
+    Y.forEach(y=>{const v=cadAno(e.m,y);if(y==="2026")linha(o,y,0,0,v,0);else linha(o,y,0,v,0,0)})});
+  M.quo.forEach(q=>{const rg=cadNReg(q.reg);const o={orig:"Caixa – aquisição de quotas",es:"SAÍDA",reg:rg,ent:M.R?String(q.cid||"").toUpperCase():rg,emp:q.emp,empN:q.empNome,ob:q.obra,p:"Quotas",area:"Aquisição de quotas",fl:["2. SAÍDAS (-)","2.10 AFAC/APORTES E AQUISIÇÕES DE QUOTAS","2.10.3 AQUISIÇÕES DE QUOTAS DE CAPITAL","2.10.3 AQUISIÇÕES DE QUOTAS DE CAPITAL"]};
+    Y.forEach(y=>{const v=cadAno(q.m||[],y);if(y==="2026")linha(o,y,0,0,v,0);else linha(o,y,0,v,0,0)})});
+  const wb=XLSX.utils.book_new();const ws=XLSX.utils.aoa_to_sheet(B);ws["!cols"]=[30,10,18,22,8,30,8,30,24,24,9,30,9,36,22,18,34,38,38,6,15,15,15,15,15,50].map(w=>({wch:w}));
+  ws["!autofilter"]={ref:"A1:"+XLSX.utils.encode_col(cab.length-1)+B.length};XLSX.utils.book_append_sheet(wb,ws,"Base");
+  const tO=y=>B.slice(1).filter(r=>r[19]===y).reduce((s,r)=>s+r[20],0),tC=y=>B.slice(1).filter(r=>r[19]===y).reduce((s,r)=>s+(r[1]==="SAÍDA"?r[21]:0),0),tE=y=>B.slice(1).filter(r=>r[19]===y).reduce((s,r)=>s+(r[1]==="ENTRADA"?r[21]:0),0);
+  const LM=[["Caderno Orçamentário 2027–2029 · "+M.reg+" · base para tabela dinâmica"],["Gerado em "+new Date().toLocaleString("pt-BR")+" · valores em R$ · "+nf0.format(B.length-1)+" linhas"],[],
+    ["Como usar: selecione a aba Base → Inserir → Tabela Dinâmica. Linhas: Fluxo_Conta / Pacote / Área; Colunas: Ano; Valores: Valor Orçado e Valor Caixa (soma)."],[],
+    ["Valor Orçado = orçamento do app (SAÍDA) + Custo de Novas Obras (Landbank)."],["Valor Caixa = Fluxo de Caixa V3 (2027 = atual; sem atual, usa o previsto; 2028 = mensal 2028; 2029 não existe na V3) + receitas, empréstimos e quotas (ENTRADA/SAÍDA conforme a coluna Entrada/Saída)."],
+    ["Casamento Orçado × Caixa: empresa-obra-serviço-insumo. Origem \"Caixa (V3) – só no fluxo\" = está na V3 e não foi planejado no app."+(M.dirA?" Na diretoria, só entra o que é do mesmo serviço/obra das áreas da diretoria.":"")],
+    ["Base 2026 (realizado) e Sistema (espelho ERP) ficam em colunas próprias, para não misturar com Orçado/Caixa."],["Fluxo de Caixa V3 atualizado em: "+(X.v3em||"–")+" · resumo do caixa gerado em: "+(X.em||"–")],[],
+    ["Conferência","2027","2028","2029"],["Valor Orçado (SAÍDA)",R2(tO(2027)),R2(tO(2028)),R2(tO(2029))],["Valor Caixa – SAÍDA",R2(tC(2027)),R2(tC(2028)),R2(tC(2029))],["Valor Caixa – ENTRADA",R2(tE(2027)),R2(tE(2028)),R2(tE(2029))]];
+  const w2=XLSX.utils.aoa_to_sheet(LM);w2["!cols"]=[{wch:60},{wch:18},{wch:18},{wch:18}];XLSX.utils.book_append_sheet(wb,w2,"Leia-me");
   return XLSX.write(wb,{type:"array",bookType:"xlsx",compression:true})}
 async function cadGerar(tipo){const m=$("#cdn-gmsg");const reg=$("#cdn-greg").value;const b=$(tipo==="xls"?"#cdn-gxls":"#cdn-gpdf");b.disabled=true;
   try{if(!CADG.dados)await cadCarregar(t=>m.textContent=t);const nm=(String(reg).startsWith("DIRP|")?"DIRETORIA_"+reg.slice(5):String(reg).startsWith("DIR|")?"MATRIZ_"+reg.slice(4):(reg?cadNReg(reg):"CONSOLIDADO")).replace(/\s+/g,"_");
