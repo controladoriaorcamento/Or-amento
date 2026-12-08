@@ -3104,7 +3104,7 @@ function travado(st){return st==="enviado"||st==="validado"}
 const CLI_VER="2026-10-28c";
 /* 07/12 (v97): versão do app. Se a Controladoria publicar versão nova e marcar regras/versao_app.min, quem estiver com a página antiga
    salva o que digitou e recarrega sozinho (checa ao abrir, ao voltar para a aba e a cada 5 min; leitura de um doc pequeno). */
-const APP_VER=98;let VER_ULT=0,VER_REC=false;
+const APP_VER=99;let VER_ULT=0,VER_REC=false;
 async function versaoChecar(forcar){if(VER_REC||!S.db||S.offline)return;if(!forcar&&Date.now()-VER_ULT<300000)return;VER_ULT=Date.now();
   try{const d=await S.db.doc("regras/versao_app").get();const min=d.exists?(+d.data().min||0):0;if(min>APP_VER){VER_REC=true;
     const ov=document.createElement("div");ov.style.cssText="position:fixed;inset:0;background:rgba(20,30,25,.55);z-index:10001;display:flex;align-items:center;justify-content:center;padding:16px";
@@ -3739,6 +3739,13 @@ function acAreaNoApp(o,a){const fa=(S.foraApp||{})[o]||{};if(fa["*"])return fals
 function acNoApp(r){const ar=(r.info&&r.info.areas)||[];if(!ar.length)return acAreaNoApp(r.o,"");return ar.some(a=>acAreaNoApp(r.o,a))}
 function acAreasOpts(){const sel=$("#ac-area");if(!sel)return;const st=new Set();(S.acomp||[]).forEach(r=>{if(r.orc&&ST_ACOMP.has(r.orc.status))((r.info&&r.info.areas)||[]).forEach(a=>{if(S.acApp==="app"&&!acAreaNoApp(r.o,a))return;if(S.acApp==="fora"&&acAreaNoApp(r.o,a))return;st.add(a)})});const L=[...st].sort((a,b)=>a.localeCompare(b,"pt-BR"));const k=L.join("|");if(sel.dataset.k!==k){sel.dataset.k=k;sel.innerHTML=`<option value="">Todos</option>`+L.map(a=>`<option value="${esc(a)}">${esc(a)}</option>`).join("")}sel.value=S.acArea||"";const v=$("#ac-val");if(v)v.value=S.acVal||""}
 document.addEventListener("change",e=>{if(e.target.id==="ac-val"){S.acVal=e.target.value;renderAcomp()}if(e.target.id==="ac-area"){S.acArea=e.target.value;renderAcomp()}if(e.target.id==="ac-app"){S.acApp=e.target.value;if(S.acApp&&S.foraApp===undefined){S.db.doc("regras/fora_app").get().then(fd=>{S.foraApp=fd.exists?(fd.data().m||{}):{};renderAcomp()}).catch(()=>{S.foraApp={};renderAcomp()});return}renderAcomp()}});
+/* 08/12 (v98): com "Quem planeja" escolhido, os valores da linha são só dos itens dessa área (antes vinha o total do orçamento inteiro,
+   ex.: orçamento da Jeicia com Marketing e Marketing - Lançamento aparecia com os dois somados nos dois filtros) */
+function acTotArea(r,area){const o=r.orc;if(!o||!o.v)return null;const ck=area+"|"+(o.atualizadoEm||"");if(r._taDp!==S.dpR||r._taRg!==S.regras){r._ta={};r._taDp=S.dpR;r._taRg=S.regras}r._ta=r._ta||{};if(r._ta[ck])return r._ta[ck];
+  const tipo=(r.info&&r.info.tipo)||o.tipo||"";const t={};YEARS.forEach(y=>t[y]=0);let n=0;
+  Object.entries(o.v).forEach(([k,vv])=>{if(k.includes("#"))return;const [P,Sv,I]=k.split("|");let a="";try{const rr=ruleFor(tipo,{P,S:Sv,I,key:k},r.o);a=(rr&&rr[1])||""}catch(e){}if(!a){const ex=(o.ext||{})[k];a=(ex&&ex.area)||""}
+    if(a!==area)return;n++;YEARS.forEach(y=>{t[y]+=((vv||{})[y]||[]).reduce((s2,x)=>s2+(+x||0),0)})});t._n=n;r._ta[ck]=t;return t}
+function acTot(r,y){if(S.acArea){const t=acTotArea(r,S.acArea);if(t)return t[y]||0}return +((r.orc&&r.orc.totais)||{})[y]||0}
 function renderAcomp(){try{acAreasOpts()}catch(e){}
   const ocl=(S.acOcultos&&S.acOcultos.k)||{};S.acEst=S.acEst||new Set();S.acSel=S.acSel||new Set();
   const stOf=r=>r.orc?r.orc.status:"vazio";const cnt0={removidas:0};S.acomp.forEach(r=>{if(!ST_ACOMP.has(stOf(r)))return;if(acOculto(r,ocl))cnt0.removidas++;else cnt0[stOf(r)]=(cnt0[stOf(r)]||0)+1});
@@ -3747,8 +3754,8 @@ function renderAcomp(){try{acAreasOpts()}catch(e){}
   const qq=semAc(($("#acomp-q")&&$("#acomp-q").value)||"").trim();const verRem=S.acEst.size===1&&S.acEst.has("removidas");
   const rows=S.acomp.filter(r=>{if(!ST_ACOMP.has(stOf(r)))return false;const rem=acOculto(r,ocl);if(S.acEst.size){if(rem){if(!S.acEst.has("removidas"))return false}else if(!S.acEst.has(stOf(r)))return false}else if(rem)return false;
     if(S.anF){const a=anDe(r);if(S.anF==="__sem"?a:a!==S.anF)return false}
-    if(S.acVal){const t=YEARS.reduce((s2,y)=>s2+Math.abs(+((r.orc&&r.orc.totais)||{})[y]||0),0);if(S.acVal==="branco"?t>0.004:t<=0.004)return false}
-    if(S.acArea&&!((r.info&&r.info.areas)||[]).includes(S.acArea))return false;
+    if(S.acArea){const ta=acTotArea(r,S.acArea);if(!((r.info&&r.info.areas)||[]).includes(S.acArea)&&!(ta&&ta._n))return false}
+    if(S.acVal){const t=YEARS.reduce((s2,y)=>s2+Math.abs(acTot(r,y)),0);if(S.acVal==="branco"?t>0.004:t<=0.004)return false}
     if(S.acApp&&S.foraApp!==undefined){const d=S.acArea?acAreaNoApp(r.o,S.acArea):acNoApp(r);if(S.acApp==="app"?!d:d)return false}
     return !qq||semAc(`${r.nomeG} ${r.email} ${r.info.emp||""} ${r.info.empNome||""} ${r.info.obra||r.o} ${r.info.nome||""} ${((r.info&&r.info.areas)||[]).join(" ")} ${anDe(r)}`).includes(qq)});
   if(S.anAgr)rows.sort((a,b)=>(anDe(a)||"~").localeCompare(anDe(b)||"~","pt-BR")||a.nomeG.localeCompare(b.nomeG));S.acRows=rows;
@@ -3756,14 +3763,14 @@ function renderAcomp(){try{acAreasOpts()}catch(e){}
   if(!rows.length){$("#tbl-acomp").innerHTML=`<tr><td class="muted">Nenhum orçamento enviado à Controladoria neste filtro. Os que ainda estão em preenchimento aparecem na tela Preencher (visão completa da obra).</td></tr>`;return}
   const nSel=[...S.acSel].length;
   const cnt={enviado:0,validado:0,rascunho:0,reaberto:0,vazio:0};rows.forEach(r=>cnt[r.orc?r.orc.status:"vazio"]=(cnt[r.orc?r.orc.status:"vazio"]||0)+1);
-  const tot=YEARS.map(y=>sum(rows.map(r=>(r.orc&&r.orc.totais&&r.orc.totais[y])||0)));
-  $("#tbl-acomp").innerHTML=`<caption style="text-align:left;padding:4px 0 10px" class="muted">${nSel?`<b style="color:var(--accent)">${nSel} marcada(s) para exportar</b> <button class="btn sm" id="ac-sel-clr">Desmarcar</button> · `:""}${rows.length} obras · <b>${cnt.enviado} aguardando validação</b> · ${cnt.validado} validadas · ${cnt.rascunho+cnt.reaberto} em preenchimento (${cnt.reaberto} devolvidas) · ${cnt.vazio} não iniciadas</caption>
+  const tot=YEARS.map(y=>sum(rows.map(r=>acTot(r,y))));
+  $("#tbl-acomp").innerHTML=`<caption style="text-align:left;padding:4px 0 10px" class="muted">${nSel?`<b style="color:var(--accent)">${nSel} marcada(s) para exportar</b> <button class="btn sm" id="ac-sel-clr">Desmarcar</button> · `:""}${S.acArea?`<b>Valores só de ${esc(S.acArea)}</b> · `:""}${rows.length} obras · <b>${cnt.enviado} aguardando validação</b> · ${cnt.validado} validadas · ${cnt.rascunho+cnt.reaberto} em preenchimento (${cnt.reaberto} devolvidas) · ${cnt.vazio} não iniciadas</caption>
   <thead><tr><th style="width:30px"><input type="checkbox" id="ac-all" title="Marcar todas as obras visíveis para exportar" ${rows.length&&rows.every(r=>S.acSel.has(acKey(r)))?"checked":""}></th><th>Gerente</th><th>Obra</th><th>Base modelo</th><th>Status</th><th>Analista</th><th>Atualizado</th><th title="Novos, aumentos e reduções ≥ 10% vs ano anterior ou espelho (3 anos)">Alertas</th>${YEARS.map(y=>`<th class="num">${y}</th>`).join("")}<th></th></tr></thead><tbody>
   ${rows.map((r,i)=>{const st=r.orc?r.orc.status:"vazio";const an=anDe(r);const anObra=((S.anR||{}).obra||{})[r.o]||"";
     const grp=S.anAgr&&(i===0||anDe(rows[i-1])!==an)?(()=>{const g=rows.filter(x=>anDe(x)===an);return `<tr class="an-grp"><td colspan="12">${an?"Analista: "+esc(an):"Sem analista definido"} · ${g.length} obra(s) · ${g.filter(x=>x.orc&&x.orc.status==="enviado").length} aguardando validação</td></tr>`})():"";
     return grp+`<tr class="${S.acSel.has(acKey(r))?"ac-on":""}"><td><input type="checkbox" data-acs="${i}" aria-label="Marcar para exportar" ${S.acSel.has(acKey(r))?"checked":""}></td><td>${esc(r.nomeG)}${r.email?`<div class="muted" style="font-size:11px">${esc(r.email)}</div>`:""}</td><td><span class="muted" style="font-family:var(--f-mono);font-size:12px">${esc(r.info.obra||r.o)}</span> ${esc(r.info.nome)}<div class="muted" style="font-size:11px">Empresa ${esc(r.info.emp||"—")}${r.info.empNome?" · "+esc(r.info.empNome):""}${(r.info.areas||[]).length?" · Planeja: "+esc(r.info.areas.join(", ")):""}</div></td><td class="muted">${esc(r.info.tipo||"—")}</td>
   <td><span class="pill ${st}">${{vazio:"Não iniciado",rascunho:"Rascunho",enviado:"Aguardando validação",validado:"Validado",reaberto:"Devolvido"}[st]}</span></td><td><select class="an-sel" data-ani="${i}" title="Analista desta obra (vazio = automático por quem planeja, empresa ou Regional)"><option value="">${an&&!anObra?"auto: "+esc(an):"(automático)"}</option>${((S.anR||{}).nomes||[]).map(n=>`<option ${n===anObra?"selected":""}>${esc(n)}</option>`).join("")}</select></td><td class="muted">${fmtDate(r.orc&&r.orc.atualizadoEm)}</td><td data-alac="${esc(acKey(r))}" style="white-space:nowrap">${alTxt((S.alCache||{})[acKey(r)+"|"+((r.orc&&r.orc.atualizadoEm)||"")])}</td>
-  ${YEARS.map(y=>`<td class="num">${f0(r.orc&&r.orc.totais&&r.orc.totais[y])}</td>`).join("")}
+  ${YEARS.map(y=>`<td class="num">${f0(acTot(r,y))}</td>`).join("")}
   <td style="white-space:nowrap"><button class="btn sm" data-open="${i}">Abrir</button></td></tr>`}).join("")}
   </tbody><tfoot><tr><td colspan="8"><b>Total</b></td>${tot.map(t=>`<td class="num"><b>${f0(t)}</b></td>`).join("")}<td></td></tr></tfoot>`;
   preencherAlertasAcomp();
