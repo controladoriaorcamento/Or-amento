@@ -413,6 +413,7 @@ tr.cp-row-ab td{background:var(--accent-soft)}tr.cp-det>td{padding:6px 0 10px!im
 #lote-box .tbl-box{max-height:50vh}#lote-box td.num{text-align:right;white-space:nowrap}.lote-ok{color:var(--good)}.lote-x{color:var(--bad)}
 #pz-areas h3{margin:0}#pz-areas .tbl-box{max-height:46vh;overflow:auto;margin-top:8px}#pz-areas td.num,#pz-areas th.num{text-align:right;white-space:nowrap}.pza-bar{display:inline-block;width:90px;height:8px;border-radius:4px;background:var(--line);vertical-align:middle;margin-right:6px;overflow:hidden}.pza-bar i{display:block;height:100%;background:var(--good)}.pza-x{color:var(--bad)}.pza-ok{color:var(--good)}
 .prazo-bar{margin:0 0 12px;padding:10px 14px;border-radius:8px;border:1px solid #E0B44A;background:#FFF6DC;color:#5A4300;font-size:14px}.prazo-bar.fechado{border-color:#C9473F;background:#FDECEA;color:#7A1F17}
+#cdn-tbl tr.cdn-g{background:var(--g2,#eef3e2);cursor:pointer}#cdn-tbl tr.cdn-g:hover{filter:brightness(.97)}#cdn-tbl tr.cdn-it{cursor:pointer}#cdn-tbl tr.cdn-it:hover{background:#f6f8f2}#cdn-tbl tr.cdn-it.fora{opacity:.55}#cdn-tbl .cdn-seta{display:inline-block;width:14px;color:#666}
 </style>
 
 <header class="top"><div class="top-in">
@@ -459,6 +460,10 @@ tr.cp-row-ab td{background:var(--accent-soft)}tr.cp-det>td{padding:6px 0 10px!im
     <div class="ind-tip" id="ind-tip" hidden></div>
   </section>
   <section id="v-cdn" hidden>
+    <div class="card" style="margin-bottom:12px"><div class="row" style="justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap"><div><h2 style="margin:0">Gerar caderno orçamentário</h2>
+      <p class="desc" style="margin:4px 0 0">Monta o caderno (Vendas, Receitas, Distratos, Saídas por pacote e cidade, Saídas ÷ Entradas, Empréstimos/Quotas e Distribuição de lucros) com 2026 a 2029, a partir dos orçamentos do app, das bases de receitas/empréstimos/quotas e dos lançamentos marcados abaixo. O Excel vem aberto por mês.</p></div>
+      <div class="row" style="gap:6px;flex-wrap:wrap;align-items:flex-end"><div><label class="lbl" for="cdn-greg">Regional</label><select id="cdn-greg" class="cad-in"><option value="">Consolidado (todas)</option></select></div><button class="btn primary" id="cdn-gpdf">Abrir caderno (PDF)</button><button class="btn" id="cdn-gxls">Baixar Excel</button><button class="btn" id="cdn-gatual" title="Recarrega orçamentos e bases na próxima geração">Atualizar dados</button></div></div>
+      <p class="desc" id="cdn-gmsg" style="margin:8px 0 0">Na primeira geração o app lê todos os orçamentos (pode levar alguns minutos).</p></div>
     <div class="card"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap"><div><h2 style="margin:0">Cadernos · Lançamentos 2027–2029</h2>
       <p class="desc" style="margin:4px 0 0">Escolha quais lançamentos entram nos Cadernos Orçamentários. Base: aba FLUXO DESEMBOLSO (Obra Loteamento = custo direto; Central de Máquinas). Valores de <b>SAÍDA</b>, em R$. “Até o lançamento” é o desembolso antes da data de lançamento.</p></div>
       <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn" id="cdn-todos">Marcar todos do filtro</button><button class="btn" id="cdn-nenhum">Desmarcar todos do filtro</button><button class="btn primary" id="cdn-salvar" disabled>Salvar seleção</button></div></div>
@@ -466,10 +471,6 @@ tr.cp-row-ab td{background:var(--accent-soft)}tr.cp-det>td{padding:6px 0 10px!im
       <div id="cdn-kpi" class="ind-kpis" style="grid-template-columns:repeat(5,minmax(0,1fr))"></div>
       <p class="desc" id="cdn-msg" style="margin:8px 0 0"></p>
       <div class="tbl-box" style="margin-top:8px"><table class="list" id="cdn-tbl"></table></div></div>
-    <div class="card" style="margin-top:12px"><div class="row" style="justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap"><div><h2 style="margin:0">Gerar caderno orçamentário</h2>
-      <p class="desc" style="margin:4px 0 0">Monta o caderno (Vendas, Receitas, Distratos, Saídas por pacote e cidade, Saídas ÷ Entradas, Empréstimos/Quotas e Distribuição de lucros) com 2026 a 2029, a partir dos orçamentos do app, das bases de receitas/empréstimos/quotas e dos lançamentos marcados acima. O Excel vem aberto por mês.</p></div>
-      <div class="row" style="gap:6px;flex-wrap:wrap;align-items:flex-end"><div><label class="lbl" for="cdn-greg">Regional</label><select id="cdn-greg" class="cad-in"><option value="">Consolidado (todas)</option></select></div><button class="btn primary" id="cdn-gpdf">Abrir caderno (PDF)</button><button class="btn" id="cdn-gxls">Baixar Excel</button><button class="btn" id="cdn-gatual" title="Recarrega orçamentos e bases na próxima geração">Atualizar dados</button></div></div>
-      <p class="desc" id="cdn-gmsg" style="margin:8px 0 0">Na primeira geração o app lê todos os orçamentos (pode levar alguns minutos).</p></div>
   </section>
   <section id="v-sup" hidden>
     <div class="card"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap"><div><h2 style="margin:0">Chamados de suporte</h2>
@@ -3103,7 +3104,7 @@ function travado(st){return st==="enviado"||st==="validado"}
 const CLI_VER="2026-10-28c";
 /* 07/12 (v97): versão do app. Se a Controladoria publicar versão nova e marcar regras/versao_app.min, quem estiver com a página antiga
    salva o que digitou e recarrega sozinho (checa ao abrir, ao voltar para a aba e a cada 5 min; leitura de um doc pequeno). */
-const APP_VER=97;let VER_ULT=0,VER_REC=false;
+const APP_VER=98;let VER_ULT=0,VER_REC=false;
 async function versaoChecar(forcar){if(VER_REC||!S.db||S.offline)return;if(!forcar&&Date.now()-VER_ULT<300000)return;VER_ULT=Date.now();
   try{const d=await S.db.doc("regras/versao_app").get();const min=d.exists?(+d.data().min||0):0;if(min>APP_VER){VER_REC=true;
     const ov=document.createElement("div");ov.style.cssText="position:fixed;inset:0;background:rgba(20,30,25,.55);z-index:10001;display:flex;align-items:center;justify-content:center;padding:16px";
@@ -3217,8 +3218,14 @@ function cdnFiltro(){const r=$("#cdn-reg").value,a=$("#cdn-ano").value,st=$("#cd
 function cdnMudou(){return (CDN.L||[]).some(x=>CDN.sel[x.id]!==CDN.orig[x.id])}
 function cdnDesenhar(){if(!CDN.L)return;const F=cdnFiltro();const C=F.filter(x=>CDN.sel[x.id]);const t=k=>C.reduce((s3,x)=>s3+(+x[k]||0),0);
   $("#cdn-kpi").innerHTML=`<div><div class="k-l">Considerados</div><div class="k-v">${C.length} de ${F.length}</div><div class="k-s">lançamentos no filtro</div></div><div><div class="k-l">Obra Loteamento · SAÍDA</div><div class="k-v">${cdnMi(t("ob"))}</div><div class="k-s">custo direto</div></div><div><div class="k-l">Central de Máquinas · SAÍDA</div><div class="k-v">${cdnMi(t("cm"))}</div><div class="k-s">total do fluxo</div></div><div><div class="k-l">Até o lançamento · SAÍDA</div><div class="k-v" style="color:var(--bad)">${cdnMi(t("ate"))}</div><div class="k-s">gasto antes de lançar</div></div><div><div class="k-l">2027 · 2028 · 2029</div><div class="k-v" style="font-size:15px">${cdnMi(t("a27"))}</div><div class="k-s">${cdnMi(t("a28"))} · ${cdnMi(t("a29"))}</div></div>`;
-  const lin=F.map(x=>`<tr${CDN.sel[x.id]?"":` style="opacity:.55"`}><td><input type="checkbox" data-cdn-id="${esc(x.id)}"${CDN.sel[x.id]?" checked":""} aria-label="Considerar ${esc(x.emp)}"></td><td>${esc(x.reg)}</td><td><b>${esc(x.emp)}</b><div class="muted" style="font-size:12px">${esc(x.tipo)} · ${x.lotes||0} lotes</div></td><td>${cdnMes(x.lanc)}</td><td>${cdnMes(x.ini)}</td><td class="num">${cdnR(x.ob)}</td><td class="num">${cdnR(x.cm)}</td><td class="num">${cdnR(x.ate)}</td><td class="num">${cdnR(x.a27)}</td><td class="num">${cdnR(x.a28)}</td><td class="num">${cdnR(x.a29)}</td></tr>`).join("");
-  $("#cdn-tbl").innerHTML=`<thead><tr><th>Considerar</th><th>Regional</th><th>Empreendimento</th><th>Lançamento</th><th>Início obra</th><th class="num">Obra Loteamento</th><th class="num">Central de Máquinas</th><th class="num">Até o lançamento</th><th class="num">2027</th><th class="num">2028</th><th class="num">2029</th></tr></thead><tbody>${lin||`<tr><td colspan="11" class="muted">Nenhum lançamento no filtro.</td></tr>`}</tbody>`;
+  /* 08/12 (v98): lista agrupada por regional (bloco recolhível, caixa da regional marca/desmarca todos, clique na linha marca o empreendimento) */
+  CDN.abertas=CDN.abertas||new Set();const G=new Map();F.forEach(x=>{if(!G.has(x.reg))G.set(x.reg,[]);G.get(x.reg).push(x)});const filtrando=!!(($("#cdn-q").value||"").trim()||$("#cdn-reg").value);
+  const sm=(L,k)=>L.reduce((a,x)=>a+(+x[k]||0),0);let h="";
+  [...G.keys()].sort().forEach(rg=>{const L=G.get(rg);const Cs=L.filter(x=>CDN.sel[x.id]);const ab=filtrando||CDN.abertas.has(rg);const tudo=Cs.length===L.length,nada=!Cs.length;
+    h+=`<tr class="cdn-g" data-cdn-g="${esc(rg)}"><td><input type="checkbox" data-cdn-gchk="${esc(rg)}"${tudo?" checked":""}${!tudo&&!nada?' data-ind="1"':""} aria-label="Considerar todos de ${esc(rg)}"></td><td colspan="2"><span class="cdn-seta">${ab?"▾":"▸"}</span> <b>${esc(rg)}</b> <span class="muted">· ${Cs.length} de ${L.length} considerados</span></td><td></td><td></td><td class="num">${cdnR(sm(Cs,"ob"))}</td><td class="num">${cdnR(sm(Cs,"cm"))}</td><td class="num">${cdnR(sm(Cs,"ate"))}</td><td class="num"><b>${cdnR(sm(Cs,"a27"))}</b></td><td class="num">${cdnR(sm(Cs,"a28"))}</td><td class="num">${cdnR(sm(Cs,"a29"))}</td></tr>`;
+    if(ab)L.forEach(x=>{h+=`<tr class="cdn-it${CDN.sel[x.id]?"":" fora"}" data-cdn-row="${esc(x.id)}"><td style="padding-left:22px"><input type="checkbox" data-cdn-id="${esc(x.id)}"${CDN.sel[x.id]?" checked":""} aria-label="Considerar ${esc(x.emp)}"></td><td colspan="2"><b>${esc(x.emp)}</b><div class="muted" style="font-size:12px">${esc(x.tipo)} · ${x.lotes||0} lotes</div></td><td>${cdnMes(x.lanc)}</td><td>${cdnMes(x.ini)}</td><td class="num">${cdnR(x.ob)}</td><td class="num">${cdnR(x.cm)}</td><td class="num">${cdnR(x.ate)}</td><td class="num">${cdnR(x.a27)}</td><td class="num">${cdnR(x.a28)}</td><td class="num">${cdnR(x.a29)}</td></tr>`})});
+  $("#cdn-tbl").innerHTML=`<thead><tr><th>Considerar</th><th colspan="2">Regional / Empreendimento <button type="button" class="btn sm" id="cdn-abrir-todas" style="margin-left:6px">${CDN.abertas.size&&CDN.abertas.size>=G.size?"Recolher todas":"Abrir todas"}</button></th><th>Lançamento</th><th>Início obra</th><th class="num">Obra Loteamento</th><th class="num">Central de Máquinas</th><th class="num">Até o lançamento</th><th class="num">2027</th><th class="num">2028</th><th class="num">2029</th></tr></thead><tbody>${h||`<tr><td colspan="11" class="muted">Nenhum lançamento no filtro.</td></tr>`}</tbody>`;
+  $("#cdn-tbl").querySelectorAll("input[data-ind]").forEach(c=>c.indeterminate=true);
   const fora=(CDN.L||[]).filter(x=>!CDN.sel[x.id]).length;const inf=CDN.info&&CDN.info.em?` Última gravação: ${new Date(CDN.info.em).toLocaleString("pt-BR")}${CDN.info.por?" por "+esc(CDN.info.por):""}.`:"";
   $("#cdn-msg").innerHTML=`Base: ${esc(CDN.base.arquivo||"")} (${esc(CDN.base.base||"")}) · ${CDN.L.length} lançamentos · ${fora} fora dos cadernos.${inf}${cdnMudou()?' <b style="color:var(--warn)">Há alterações não salvas.</b>':""}`;
   $("#cdn-salvar").disabled=!cdnMudou()}
@@ -3228,8 +3235,13 @@ async function cdnSalvar(){const b=$("#cdn-salvar");b.disabled=true;b.textConten
     const doc={m,em:nowISO(),por:S.meEmail||""};await ref.set(doc);CDN.info=doc;CDN.orig={};(CDN.L||[]).forEach(x=>CDN.sel[x.id]=m[x.id]!==false);CDN.orig={...CDN.sel};toast("Seleção dos cadernos salva.")}
   catch(e){toast("Não foi possível salvar: "+(e.message||e))}
   b.textContent="Salvar seleção";cdnDesenhar()}
-document.addEventListener("change",e=>{const t=e.target;if(!t||!t.closest||!t.closest("#v-cdn"))return;if(t.dataset&&t.dataset.cdnId!=null){CDN.sel[t.dataset.cdnId]=t.checked;cdnDesenhar();return}if(["cdn-reg","cdn-ano","cdn-sit"].includes(t.id))cdnDesenhar()});
+document.addEventListener("change",e=>{const t=e.target;if(!t||!t.closest||!t.closest("#v-cdn"))return;if(t.dataset&&t.dataset.cdnId!=null){CDN.sel[t.dataset.cdnId]=t.checked;cdnDesenhar();return}
+  if(t.dataset&&t.dataset.cdnGchk!=null){const rg=t.dataset.cdnGchk;cdnFiltro().filter(x=>x.reg===rg).forEach(x=>CDN.sel[x.id]=t.checked);cdnDesenhar();return}if(["cdn-reg","cdn-ano","cdn-sit"].includes(t.id))cdnDesenhar()});
 document.addEventListener("input",e=>{if(e.target&&e.target.id==="cdn-q")cdnDesenhar()});
+document.addEventListener("click",e=>{const t=e.target;if(!t||!t.closest||!t.closest("#cdn-tbl"))return;if(t.tagName==="INPUT")return;
+  if(t.id==="cdn-abrir-todas"){CDN.abertas=CDN.abertas||new Set();const regs=[...new Set(cdnFiltro().map(x=>x.reg))];if(CDN.abertas.size>=regs.length&&regs.every(r=>CDN.abertas.has(r)))CDN.abertas.clear();else regs.forEach(r=>CDN.abertas.add(r));cdnDesenhar();return}
+  const g=t.closest("tr[data-cdn-g]");if(g){CDN.abertas=CDN.abertas||new Set();const rg=g.dataset.cdnG;if(CDN.abertas.has(rg))CDN.abertas.delete(rg);else CDN.abertas.add(rg);cdnDesenhar();return}
+  const r=t.closest("tr[data-cdn-row]");if(r){const id=r.dataset.cdnRow;CDN.sel[id]=!CDN.sel[id];cdnDesenhar()}});
 document.addEventListener("click",e=>{const t=e.target;if(!t||!t.id)return;if(t.id==="cdn-salvar")cdnSalvar();else if(t.id==="cdn-todos"||t.id==="cdn-nenhum"){cdnFiltro().forEach(x=>CDN.sel[x.id]=t.id==="cdn-todos");cdnDesenhar()}});
 /* Verificação diária: a partir das 12:30 (hora do computador), o responsável pelo suporte vê o resumo do dia uma vez. */
 const SUP_HORA="12:30";
