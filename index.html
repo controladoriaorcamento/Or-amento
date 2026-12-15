@@ -3104,7 +3104,7 @@ function travado(st){return st==="enviado"||st==="validado"}
 const CLI_VER="2026-10-28c";
 /* 07/12 (v97): versão do app. Se a Controladoria publicar versão nova e marcar regras/versao_app.min, quem estiver com a página antiga
    salva o que digitou e recarrega sozinho (checa ao abrir, ao voltar para a aba e a cada 5 min; leitura de um doc pequeno). */
-const APP_VER=107;let VER_ULT=0,VER_REC=false;
+const APP_VER=108;let VER_ULT=0,VER_REC=false;
 async function versaoChecar(forcar){if(VER_REC||!S.db||S.offline)return;if(!forcar&&Date.now()-VER_ULT<300000)return;VER_ULT=Date.now();
   try{const d=await S.db.doc("regras/versao_app").get();const min=d.exists?(+d.data().min||0):0;if(min>APP_VER){VER_REC=true;
     const ov=document.createElement("div");ov.style.cssText="position:fixed;inset:0;background:rgba(20,30,25,.55);z-index:10001;display:flex;align-items:center;justify-content:center;padding:16px";
@@ -6153,15 +6153,25 @@ function cadExcel(reg){const M=cadModelo(reg);const D=CADG.dados;const R2=v=>Mat
   const linha=(o,orc,cxa)=>{/* v107: Saídas em negativo, Entradas (Fluxo_Tipo 1.) em positivo */const sg=/^1/.test(String((o.fl||[])[0]||""))?1:-1;const sn=a=>a.map(v=>(+v||0)?sg*(+v):0);orc=sn(orc||new Array(36).fill(0));cxa=sn(cxa||new Array(36).fill(0));const to=orc.reduce((s,v)=>s+(+v||0),0),tc=cxa.reduce((s,v)=>s+(+v||0),0);if(Math.abs(to)<0.005&&Math.abs(tc)<0.005)return;
     const num=x=>x&&/^\d+$/.test(String(x))?+x:(x||"");const geral=[o.sub,o.just].filter(Boolean).join(" – ");const mm=[];for(let i=0;i<36;i++){mm.push(R2(orc[i]));mm.push(R2(cxa[i]))}
     B.push([o.orig,o.p||"",o.area||"",o.dir||"",...(o.fl||["","","",""]),o.reg||"",o.ent||"",num(o.emp),o.empN||"",num(o.ob),o.obN||"",o.prod||"",o.S||"",o.Sd||"",o.rs||"",o.I||"",o.Id||"",o.sub||"",o.ger||"",o.flo||"",o.forma||"",o.just||"",geral,R2(to),R2(tc),...mm])};
+  /* v108: preencher colunas obrigatórias */
+  const regEmp=(()=>{const c={};((S.cat&&S.cat.obras)||[]).forEach(o=>{const r=regO(o[0]);if(!r)return;const e=String(o[0]).split("-")[0];const q=c[e]=c[e]||{};q[r]=(q[r]||0)+1});const m={};Object.entries(c).forEach(([e,q])=>m[e]=Object.entries(q).sort((a,b)=>b[1]-a[1])[0][0]);return m})();
+  const regOX=o=>regO(o)||regEmp[String(o).split("-")[0]]||"";
+  const FX={"Engenharia":["2. SAÍDAS (-)","2.07 CUSTOS DE OBRA","2.7.1 CUSTOS DE OBRAS EM ANDAMENTO","2.7.1.3 CUSTOS DIRETO DE OBRA"],
+   "Marketing - Lançamento":["2. SAÍDAS (-)","2.04 DESPESAS COMERCIAIS E MARKETING","2.4.2 DESPESAS COMERCIAIS E MARKETING - LANÇAMENTOS","2.4.2.1 DESPESAS COM MARKETING"],
+   "SAC":["2. SAÍDAS (-)","2.04 DESPESAS COMERCIAIS E MARKETING","2.4.2 DESPESAS COMERCIAIS E MARKETING - LANÇAMENTOS","2.4.2.4 DESPESAS SAC"],
+   "Comercial - Estoque":["2. SAÍDAS (-)","2.04 DESPESAS COMERCIAIS E MARKETING","2.4.1 DESPESAS COMERCIAIS E MARKETING - ESTOQUE","2.4.1.2 DESPESAS COMERCIAIS"],
+   "Gerente Administrativo":["2. SAÍDAS (-)","2.01 DESPESAS ADMINISTRATIVAS","2.1.2 DESPESAS ADMINISTRATIVAS - REGIONAIS","2.1.2 DESPESAS ADMINISTRATIVAS - REGIONAIS"]};
+  const areaX=(f,p)=>{let a=cadNat(f);if(!a||/^Sem /.test(a))a=p==="Administrativo"?"Gerente Administrativo":p==="Novos Negócios"?"Novos Negocios":(a||"Sem área");return a};
+  const tc=t=>String(t||"").replace(/^[\d.]+\s*/,"").toLowerCase().replace(/(^|\s)\S/g,x=>x.toUpperCase());
   const usados=new Set();const eoSdir=new Map();const cxArr=c=>c?c.m27.concat(c.m28,z()):null;
   /* 1) Orçamento do app (SAÍDA), por insumo ou subitem, + caixa da mesma empresa-obra-serviço-insumo (na 1ª linha do insumo) */
-  (D.F||[]).forEach(f=>{if(!M.okR(f.reg)||cadIndepEmp(f.o))return;if(M.dirA&&!M.dirA.includes(f.area))return;const eo=f.o;const p=cadPacote(f);const rg=cadNReg(f.reg||regO(eo));const ent=M.R?String(D.cid[eo]||f.empNome||"Sem cidade").toUpperCase().trim():rg;
+  (D.F||[]).forEach(f=>{if(!M.okR(f.reg)||cadIndepEmp(f.o))return;if(M.dirA&&!M.dirA.includes(f.area))return;const eo=f.o;const p=cadPacote(f);const rg=cadNReg(f.reg||regOX(eo));const arX=areaX(f,p);const ent=M.R?String(D.cid[eo]||f.empNome||"Sem cidade").toUpperCase().trim():rg;
     if(M.dirA)eoSdir.set(eo+"|"+f.S,f.area);const [emp,ob]=String(eo).split("-");const k=eo+"|"+f.S+"|"+f.I;const c=X.m.get(k);const cx1=c&&!usados.has(k)?(usados.add(k),cxArr(c)):null;
     const flo=c?"Chave (empresa-obra-serviço-insumo)":X.flS.get(eo+"|"+f.S)?"Mesma obra e serviço":X.flSI.get(f.S+"|"+f.I)?"Serviço + insumo (mais frequente)":X.flS2.get(f.S)?"Serviço (mais frequente)":"Sem nível";
-    const fl=c?c.fl:(X.flS.get(eo+"|"+f.S)||X.flSI.get(f.S+"|"+f.I)||X.flS2.get(f.S)||["(sem nível no fluxo)","","",""]);const rs=(c&&c.rs)||X.rsSI.get(f.S+"|"+f.I)||X.rsS.get(f.S)||"";
+    let fl=c?c.fl:(X.flS.get(eo+"|"+f.S)||X.flSI.get(f.S+"|"+f.I)||X.flS2.get(f.S)||null);let floX="";if(!fl){fl=FX[f.area]||FX[arX]||["(sem nível no fluxo)","","",""];if(FX[f.area]||FX[arX])floX="Fixo pela área (sem nível no fluxo)"}if(fl&&!fl[3]&&fl[2])fl=[fl[0],fl[1],fl[2],fl[2]];const rs=(c&&c.rs)||X.rsSI.get(f.S+"|"+f.I)||X.rsS.get(f.S)||"";
     const od=orcDe.get(f.uid+"|"+eo)||{};const key=f.P+"|"+f.S+"|"+f.I;const just=String(((od.lobs||{})[key])||((od.lobs||{})[f.I])||"").trim();
     const forma=od.feitoPorPlanilha||od.cargaPlanilha?"Carga por planilha"+(od.cargaPlanilha?" "+od.cargaPlanilha:"")+(od.origem?" · "+od.origem:""):"Preenchido no app";
-    const base={orig:"Orçamento (app)",p,area:f.area,dir:diretoria(f.area,f.reg),fl,reg:rg,ent,emp,empN:f.empNome||cat(eo)[7]||"",ob,obN:f.obraNome,prod:[f.P,f.Pd].filter(Boolean).join(" - "),S:f.S,Sd:f.Sd,rs,I:f.I,Id:f.Id,ger:f.ger,flo,forma,just};
+    const base={orig:"Orçamento (app)",p,area:arX,dir:diretoria(arX,f.reg||regOX(eo)),fl,reg:rg,ent,emp,empN:f.empNome||cat(eo)[7]||"",ob,obN:f.obraNome,prod:[f.P,f.Pd].filter(Boolean).join(" - "),S:f.S,Sd:f.Sd,rs,I:f.I,Id:f.Id,ger:f.ger,flo:floX||flo,forma,just};
     const tot=[2027,2028,2029].flatMap(y=>(f.orc[y]||z()).map(v=>+v||0));let cxUse=cx1;const put=(o,a)=>{linha({...o,orig:cxUse?"Orçamento + Caixa":o.orig},a,cxUse);cxUse=null};
     const subs=((od.sub||{})[key])||[];const dv=od.v||{};const sv=sb=>[2027,2028,2029].flatMap(y=>{const a=(dv[key+"#"+sb.id]||{})[y]||[];return Array.from({length:12},(_,i)=>+a[i]||0)});
     const SB=subs.map(sb=>({sb,a:sv(sb)})).filter(x=>x.a.some(v=>v)||!/^Detalhe \d+$/.test(x.sb.n||""));
@@ -6170,11 +6180,12 @@ function cadExcel(reg){const M=cadModelo(reg);const D=CADG.dados;const R2=v=>Mat
     if(resto.some(v=>Math.abs(v)>=0.01))put({...base,sub:"(diferença: total do insumo − subitens)"},resto);if(cxUse)linha({...base,orig:"Orçamento + Caixa",sub:"(caixa do insumo)"},null,cxUse)});
   /* 2) Só no caixa (V3) – não planejado no app, dentro do escopo */
   X.m.forEach((c,k)=>{if(usados.has(k))return;const eo=c.eo;let area="(não planejado no app)";
-    if(M.dirA){const a=eoSdir.get(eo+"|"+c.S);if(!a)return;area=a+" (não planejado no app)"}else{const rg=regO(eo);if(M.R&&cadNReg(rg)!==M.R)return}if(cadIndep(regO(eo)))return;
-    const [emp,ob]=eo.split("-");const ct=cat(eo);const rg=cadNReg(regO(eo));const Sd=dS[c.S]||"",Id=dI[c.I]||"";
-    linha({orig:"Caixa (V3) – só no fluxo",p:cadPacote({area:"",S:c.S,Sd,o:eo}),area,dir:diretoria(area.replace(/ \(não planejado no app\)$/,""),regO(eo)),fl:c.fl,reg:rg,ent:M.R?String(D.cid[eo]||ct[7]||"Sem cidade").toUpperCase():rg,emp,empN:ct[7]||"",ob,obN:ct[2]||"",S:c.S,Sd,rs:c.rs,I:c.I,Id,flo:"Chave (empresa-obra-serviço-insumo)",forma:"Fluxo de Caixa V3"},null,cxArr(c))});
+    if(M.dirA){const a=eoSdir.get(eo+"|"+c.S);if(!a)return;area=a+" (não planejado no app)"}else{const rg=regOX(eo);if(M.R&&cadNReg(rg)!==M.R)return}if(cadIndep(regOX(eo))||cadIndepEmp(eo))return;
+    const [emp,ob]=eo.split("-");const ct=cat(eo);const rg=cadNReg(regOX(eo)||"SEM REGIONAL");const Sd=dS[c.S]||"",Id=dI[c.I]||"";
+    if(!M.dirA){let ar="";try{const ru=ruleFor(ct[3],{P:"",S:c.S,I:c.I},eo);ar=(ru&&ru[1])||""}catch(e){}ar=cadNat({area:ar,S:c.S,o:eo});if(!ar||/^Sem /.test(ar))ar=tc((c.fl||[])[2]||(c.fl||[])[1])||"Sem área";area=ar}
+    linha({orig:"Caixa (V3) – só no fluxo",p:cadPacote({area:"",S:c.S,Sd,o:eo}),area,dir:diretoria(area.replace(/ \(não planejado no app\)$/,""),regOX(eo)),fl:c.fl&&!c.fl[3]&&c.fl[2]?[c.fl[0],c.fl[1],c.fl[2],c.fl[2]]:c.fl,reg:rg,ent:M.R?String(D.cid[eo]||ct[7]||"Sem cidade").toUpperCase():rg,emp,empN:ct[7]||"",ob,obN:ct[2]||"",S:c.S,Sd,rs:c.rs,I:c.I,Id,flo:"Chave (empresa-obra-serviço-insumo)",forma:"Fluxo de Caixa V3"},null,cxArr(c))});
   /* 3) Custo de Novas Obras (Landbank) – orçado, ano dividido em 12 meses */
-  M.lanc.forEach(l=>{const a=[0,1,2].flatMap(i=>new Array(12).fill((+l.a[i]||0)/12));linha({orig:"Orçamento – Custo de Novas Obras (Landbank)",p:"Custos de Obras",area:"Custo de Novas Obras (Landbank)",dir:diretoria("",l.reg),fl:["2. SAÍDAS (-)","2.07 CUSTOS DE OBRA","2.7.2 CUSTOS DE OBRAS NÃO INICIADAS",""],reg:cadNReg(l.reg),ent:M.R?String(l.nome||"").toUpperCase():cadNReg(l.reg),obN:l.nome,Sd:"Lançamento "+(l.lanc||""),flo:"Fixo pela origem",forma:"Base de lançamentos"},a,null)});
+  M.lanc.forEach(l=>{const a=[0,1,2].flatMap(i=>new Array(12).fill((+l.a[i]||0)/12));linha({orig:"Orçamento – Custo de Novas Obras (Landbank)",p:"Custos de Obras",area:"Custo de Novas Obras (Landbank)",dir:diretoria("",l.reg),fl:["2. SAÍDAS (-)","2.07 CUSTOS DE OBRA","2.7.2 CUSTOS DE OBRAS NÃO INICIADAS","2.7.2.3 CUSTOS DIRETO DE OBRA"],reg:cadNReg(l.reg),ent:M.R?String(l.nome||"").toUpperCase():cadNReg(l.reg),obN:l.nome,Sd:"Lançamento "+(l.lanc||""),flo:"Fixo pela origem",forma:"Base de lançamentos"},a,null)});
   /* 4) Entradas e movimentos só de caixa: receitas (V3), empréstimos, quotas (meses 2027–2029 das bases) */
   const m36=a=>Array.from({length:36},(_,i)=>+((a||[])[12+i])||0);
   M.v3L.forEach(l=>{const rg=cadNReg(l.reg);linha({orig:"Caixa (V3) – receitas",p:"Receitas",area:"Receitas",dir:diretoria("",l.reg),fl:["1. ENTRADAS (+)",l.conta,l.sub,l.sub],reg:rg,ent:M.R?String(l.cid||"Sem cidade").toUpperCase():rg,Sd:l.sub,flo:"Fixo pela origem",forma:"Fluxo de Caixa V3"},null,m36(l.m))});
