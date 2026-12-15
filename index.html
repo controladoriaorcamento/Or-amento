@@ -3104,7 +3104,7 @@ function travado(st){return st==="enviado"||st==="validado"}
 const CLI_VER="2026-10-28c";
 /* 07/12 (v97): versão do app. Se a Controladoria publicar versão nova e marcar regras/versao_app.min, quem estiver com a página antiga
    salva o que digitou e recarrega sozinho (checa ao abrir, ao voltar para a aba e a cada 5 min; leitura de um doc pequeno). */
-const APP_VER=106;let VER_ULT=0,VER_REC=false;
+const APP_VER=107;let VER_ULT=0,VER_REC=false;
 async function versaoChecar(forcar){if(VER_REC||!S.db||S.offline)return;if(!forcar&&Date.now()-VER_ULT<300000)return;VER_ULT=Date.now();
   try{const d=await S.db.doc("regras/versao_app").get();const min=d.exists?(+d.data().min||0):0;if(min>APP_VER){VER_REC=true;
     const ov=document.createElement("div");ov.style.cssText="position:fixed;inset:0;background:rgba(20,30,25,.55);z-index:10001;display:flex;align-items:center;justify-content:center;padding:16px";
@@ -6150,7 +6150,7 @@ function cadExcel(reg){const M=cadModelo(reg);const D=CADG.dados;const R2=v=>Mat
   const MS=[];[2027,2028,2029].forEach(y=>{for(let m=1;m<=12;m++)MS.push(String(m).padStart(2,"0")+"/"+y)});
   const cab=["Origem","Pacote","Área","Diretoria","Fluxo_Tipo","Fluxo_Conta","Fluxo_SubConta","Fluxo_Descricao","Regional",M.ent,"Empresa","Nome da empresa","Obra","Nome da obra","Produto","Cód. serviço","Serviço","Resumo Serviço","Cód. insumo","Insumo","Subitem","Gerente","Origem do nível","Forma de preenchimento","Justificativas","Coluna Geral (Justificativa / Subitem – Detalhamento)","Total Orçamento","Total Caixa",...MS.flatMap(m=>[m+" Orçamento",m+" Caixa"])];
   const B=[cab];const nI=cab.indexOf("Total Orçamento");
-  const linha=(o,orc,cxa)=>{orc=orc||new Array(36).fill(0);cxa=cxa||new Array(36).fill(0);const to=orc.reduce((s,v)=>s+(+v||0),0),tc=cxa.reduce((s,v)=>s+(+v||0),0);if(Math.abs(to)<0.005&&Math.abs(tc)<0.005)return;
+  const linha=(o,orc,cxa)=>{/* v107: Saídas em negativo, Entradas (Fluxo_Tipo 1.) em positivo */const sg=/^1/.test(String((o.fl||[])[0]||""))?1:-1;const sn=a=>a.map(v=>(+v||0)?sg*(+v):0);orc=sn(orc||new Array(36).fill(0));cxa=sn(cxa||new Array(36).fill(0));const to=orc.reduce((s,v)=>s+(+v||0),0),tc=cxa.reduce((s,v)=>s+(+v||0),0);if(Math.abs(to)<0.005&&Math.abs(tc)<0.005)return;
     const num=x=>x&&/^\d+$/.test(String(x))?+x:(x||"");const geral=[o.sub,o.just].filter(Boolean).join(" – ");const mm=[];for(let i=0;i<36;i++){mm.push(R2(orc[i]));mm.push(R2(cxa[i]))}
     B.push([o.orig,o.p||"",o.area||"",o.dir||"",...(o.fl||["","","",""]),o.reg||"",o.ent||"",num(o.emp),o.empN||"",num(o.ob),o.obN||"",o.prod||"",o.S||"",o.Sd||"",o.rs||"",o.I||"",o.Id||"",o.sub||"",o.ger||"",o.flo||"",o.forma||"",o.just||"",geral,R2(to),R2(tc),...mm])};
   const usados=new Set();const eoSdir=new Map();const cxArr=c=>c?c.m27.concat(c.m28,z()):null;
@@ -6188,7 +6188,7 @@ function cadExcel(reg){const M=cadModelo(reg);const D=CADG.dados;const R2=v=>Mat
     ["Orçamento = valores do app (preenchidos no sistema ou carregados por planilha – ver coluna Forma de preenchimento) + Custo de Novas Obras (Landbank, ano ÷ 12)."],
     ["Caixa = Fluxo de Caixa V3 (2027 = coluna atual do mês; sem atual, usa a prevista; 2028 = mensal; 2029 não existe na V3) + receitas, empréstimos e quotas das bases."],
     ["Subitens: o insumo sai pelas linhas dos subitens; se a soma dos subitens não fecha com o total do insumo, a diferença sai numa linha própria. O Caixa (V3 não tem subitem) fica na 1ª linha do insumo."],
-    ["Coluna Geral = Subitem – Justificativa. Diretoria = diretor da área (Matriz) ou, se a área não tiver, diretor da regional."],
+    ["Sinal: SAÍDAS em negativo e ENTRADAS em positivo (pela coluna Fluxo_Tipo; linhas sem nível no fluxo são saídas do orçamento)."],["Coluna Geral = Subitem – Justificativa. Diretoria = diretor da área (Matriz) ou, se a área não tiver, diretor da regional."],
     ["Fluxo de Caixa V3: "+(X.arq||"–")+" · resumo atualizado em "+(X.em||"–")+(X.mensal?"":" · ATENÇÃO: caixa sem abertura mensal (ano ÷ 12)")],[],
     ["Conferência","2027","2028","2029"],["Orçamento (SAÍDA)",...[2027,2028,2029].map(y=>R2(soma(y,0,"2")))],["Caixa – SAÍDA",...[2027,2028,2029].map(y=>R2(soma(y,1,"2")))],["Caixa – ENTRADA",...[2027,2028,2029].map(y=>R2(soma(y,1,"1")))]];
   const w2=XLSX.utils.aoa_to_sheet(LM);w2["!cols"]=[{wch:70},{wch:18},{wch:18},{wch:18}];XLSX.utils.book_append_sheet(wb,w2,"Leia-me");
