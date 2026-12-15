@@ -3104,7 +3104,7 @@ function travado(st){return st==="enviado"||st==="validado"}
 const CLI_VER="2026-10-28c";
 /* 07/12 (v97): versão do app. Se a Controladoria publicar versão nova e marcar regras/versao_app.min, quem estiver com a página antiga
    salva o que digitou e recarrega sozinho (checa ao abrir, ao voltar para a aba e a cada 5 min; leitura de um doc pequeno). */
-const APP_VER=114;let VER_ULT=0,VER_REC=false;
+const APP_VER=115;let VER_ULT=0,VER_REC=false;
 async function versaoChecar(forcar){if(VER_REC||!S.db||S.offline)return;if(!forcar&&Date.now()-VER_ULT<300000)return;VER_ULT=Date.now();
   try{const d=await S.db.doc("regras/versao_app").get();const min=d.exists?(+d.data().min||0):0;if(min>APP_VER){VER_REC=true;
     const ov=document.createElement("div");ov.style.cssText="position:fixed;inset:0;background:rgba(20,30,25,.55);z-index:10001;display:flex;align-items:center;justify-content:center;padding:16px";
@@ -5861,7 +5861,7 @@ function cadSoV02(f){const S=f.S||"",I=f.I||"";return CAD_SO_V02_S.has(S)||I==="
 const CAD_AREA_PAD={"Administrativo":"Gerente Administrativo","Máquinas e Equipamentos":"Engenharia","Custos de Obras":"Engenharia","Comercial e Marketing":"Marketing - Lançamento","Despesas com Vendas":"Comercial - Estoque","Investimentos":"Obras Corporativas","Investimentos em TI":"TI","Novos Negócios":"Novos Negocios","Distribuição de Dividendos":"Distribuição de Dividendos"};
 function cadAreaRuim(a){return !a||/^Sem /i.test(a)||a==="Controladoria – outros"||a==="Controladoria"}
 function cadAreaMapas(){const D=CADG.dados||{};if(D._am)return D._am;const si={},sv={};(D.F||[]).forEach(f=>{const a=cadNat(f);if(cadAreaRuim(a))return;const k=(f.S||"")+"|"+(f.I||"");(si[k]=si[k]||{})[a]=((si[k]||{})[a]||0)+1;(sv[f.S]=sv[f.S]||{})[a]=((sv[f.S]||{})[a]||0)+1});const top=o=>Object.entries(o).sort((x,y)=>y[1]-x[1])[0][0];const m={si:{},sv:{}};Object.entries(si).forEach(([k,o])=>m.si[k]=top(o));Object.entries(sv).forEach(([k,o])=>m.sv[k]=top(o));D._am=m;return m}
-function cadAreaFinal(f,p){let a=cadNat(f);if(cadAreaRuim(a)){const m=cadAreaMapas();a=m.si[(f.S||"")+"|"+(f.I||"")]||m.sv[f.S||""]||CAD_AREA_PAD[p]||"Gerente Administrativo"}return cadFolhaA(p,a)}
+function cadAreaFinal(f,p){let a=cadNat(f);if(p==="Pessoas")return /Segurança do Trabalho/i.test(a||"")?a:CAD_FOLHA;if(cadAreaRuim(a)){const m=cadAreaMapas();a=m.si[(f.S||"")+"|"+(f.I||"")]||m.sv[f.S||""]||CAD_AREA_PAD[p]||"Gerente Administrativo"}return cadFolhaA(p,a)}
 function cadIndep(r){return /INDEPENDENTE/i.test(String(r||""))}
 /* empresa independente = todas as obras do catálogo na regional Empresas Independentes */
 function cadIndepEmp(e){const ob=(S.cat&&S.cat.obras)||[];if(!cadIndepEmp._s||cadIndepEmp._n!==ob.length){const c={};ob.forEach(o=>{const k=String(o[0]).split("-")[0];let r="";try{r=typeof regDe==="function"?regDe(o[0]):""}catch(x){}const q=c[k]=c[k]||[0,0];q[1]++;if(cadIndep(r))q[0]++});cadIndepEmp._s=new Set(Object.entries(c).filter(([k,q])=>q[0]&&q[0]===q[1]).map(([k])=>k));cadIndepEmp._n=ob.length}return cadIndepEmp._s.has(String(e||"").split("-")[0].replace(/\.0$/,""))}
@@ -5919,7 +5919,7 @@ function cadModelo(reg){const D=CADG.dados;let dirA=null,dir="";const rs=String(
     cidR[cid]=cidR[cid]||{rec:z(48),vend:z(48),dist:z(48)};l.vend.forEach((v,i)=>cidR[cid].vend[i]+=v||0);(l.perda||l.dist).forEach((v,i)=>cidR[cid].dist[i]+=(i<12?(+(l.dist||[])[i]||0):v)||0);cidR[cid].canc=cidR[cid].canc||z(48);(l.dist||[]).forEach((v,i)=>cidR[cid].canc[i]+=v||0)});
   /* Empréstimos (fluxo unificado) */
   const em={};((D.emp&&D.emp.linhas)||[]).forEach(e=>{if(dir||!okR(e.reg)||cadIndepEmp(e.emp))return;const k=e.fluxo+" · "+e.classif;em[k]=em[k]||z(48);e.m.forEach((v,i)=>em[k][i]+=v||0)});
-  Object.values(pacA).forEach(o=>Object.keys(o).forEach(k=>{if(Object.values(o[k]).every(v=>Math.abs(+v||0)<0.5))delete o[k]}));
+  Object.values(pacA).forEach(o=>Object.keys(o).forEach(k=>{if(Object.values(o[k]).every(v=>Math.abs(+v||0)<1000))delete o[k]}));
   return {okR,R,dirA,v3L:((D.v3&&D.v3.linhas)||[]).filter(l=>okR(l.reg)&&!semEnt),empL:((D.emp&&D.emp.linhas)||[]).filter(e=>!dir&&okR(e.reg)&&!cadIndepEmp(e.emp)),semEnt,dir,ent:R?"Cidade":"Regional",reg:dir||(reg||"Consolidado"),dirAreas:dirA||[],pac,pacA,pacE,areaT,areaE,cidP,men,det:[...det.values()],lanc,quo,rc,rn,vd,cidR,em,rcs,txE}}
 const cadAno=(a,y)=>sum(a.slice((+y-2026)*12,(+y-2025)*12));
 const cadMi=v=>(v/1e6).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
