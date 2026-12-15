@@ -3104,7 +3104,7 @@ function travado(st){return st==="enviado"||st==="validado"}
 const CLI_VER="2026-10-28c";
 /* 07/12 (v97): versão do app. Se a Controladoria publicar versão nova e marcar regras/versao_app.min, quem estiver com a página antiga
    salva o que digitou e recarrega sozinho (checa ao abrir, ao voltar para a aba e a cada 5 min; leitura de um doc pequeno). */
-const APP_VER=110;let VER_ULT=0,VER_REC=false;
+const APP_VER=111;let VER_ULT=0,VER_REC=false;
 async function versaoChecar(forcar){if(VER_REC||!S.db||S.offline)return;if(!forcar&&Date.now()-VER_ULT<300000)return;VER_ULT=Date.now();
   try{const d=await S.db.doc("regras/versao_app").get();const min=d.exists?(+d.data().min||0):0;if(min>APP_VER){VER_REC=true;
     const ov=document.createElement("div");ov.style.cssText="position:fixed;inset:0;background:rgba(20,30,25,.55);z-index:10001;display:flex;align-items:center;justify-content:center;padding:16px";
@@ -5898,7 +5898,7 @@ function cadModelo(reg){const D=CADG.dados;let dirA=null,dir="";const rs=String(
   /* 15/12 (v101): Taxa de Administração paga pelas SPE/Holdings (restrito/base_taxa_adm.L=[reg,emp,empNome,pct, jan/2027..dez/2029]) – SAÍDA no pacote Distribuição de Dividendos; a ENTRADA da Matriz está na linha 1.02 TAXA ADM das receitas */
   /* v110: DL Sócios BT (2.12.1) – só do Fluxo de Caixa Novembro V02 */
   ((D.aux&&D.aux.dl)||[]).forEach(l=>{if(dir||!okR(l.reg))return;const cid=R?"BRASIL TERRENOS HOLDING":cadNReg(l.reg);for(let yi=0;yi<4;yi++){const y=String(2026+yi);let t=0;for(let m=0;m<12;m++){const v=+l.m[yi*12+m]||0;t+=v;men["Distribuição de Dividendos"][yi*12+m]+=v}pac["Distribuição de Dividendos"][y]+=t;addA("Distribuição de Dividendos","DL Sócios BT (Fluxo Nov V02)",y,t);addC(cid,"Distribuição de Dividendos",y,t)}});
-  ((D.txa&&D.txa.L)||[]).forEach(r=>{if(dir||!okR(r[0])||cadIndepEmp(r[1]))return;const cid=R?String(r[2]||"Sem cidade").toUpperCase().trim():cadNReg(r[0]);for(let yi=0;yi<3;yi++){const y=String(2027+yi);let t=0;for(let m=0;m<12;m++){const v=+r[4+yi*12+m]||0;t+=v;men["Distribuição de Dividendos"][(yi+1)*12+m]+=v}pac["Distribuição de Dividendos"][y]+=t;addA("Distribuição de Dividendos","Taxa de Administração (saída)",y,t);addC(cid,"Distribuição de Dividendos",y,t)}});
+  ((D.txa&&D.txa.L)||[]).forEach(r=>{if(dir||/\bnan\b/i.test(String(r[0]))||!okR(r[0])||cadIndepEmp(r[1]))return;/* v111: linha de TOTAL (nan) da planilha não entra – evitava duplicar */const cid=R?String(r[2]||"Sem cidade").toUpperCase().trim():cadNReg(r[0]);for(let yi=0;yi<3;yi++){const y=String(2027+yi);let t=0;for(let m=0;m<12;m++){const v=+r[4+yi*12+m]||0;t+=v;men["Distribuição de Dividendos"][(yi+1)*12+m]+=v}pac["Distribuição de Dividendos"][y]+=t;addA("Distribuição de Dividendos","Taxa de Administração (saída)",y,t);addC(cid,"Distribuição de Dividendos",y,t)}});
   /* Quotas (compra de quotas/áreas): mostradas no fluxo unificado, fora dos pacotes de operação */
   const quo=dir?[]:((D.quo&&D.quo.linhas)||[]).filter(q=>okR(q.reg)&&!cadIndepEmp(q.emp));
   /* Receitas, vendas, distratos */
@@ -6156,8 +6156,8 @@ function cadExcel(reg){const M=cadModelo(reg);const D=CADG.dados;const R2=v=>Mat
     const num=x=>x&&/^\d+$/.test(String(x))?+x:(x||"");const geral=[o.sub,o.just].filter(Boolean).join(" – ");const mm=[];for(let i=0;i<36;i++){mm.push(R2(orc[i]));mm.push(R2(cxa[i]))}
     B.push([o.orig,o.p||"",o.area||"",o.dir||"",...(o.fl||["","","",""]),o.reg||"",o.ent||"",num(o.emp),o.empN||"",num(o.ob),o.obN||"",o.prod||"",o.S||"",o.Sd||"",o.rs||"",o.I||"",o.Id||"",o.sub||"",o.ger||"",o.flo||"",o.forma||"",o.just||"",geral,R2(to),R2(tc),...mm])};
   /* v108: preencher colunas obrigatórias */
-  const regEmp=(()=>{const c={};((S.cat&&S.cat.obras)||[]).forEach(o=>{const r=regO(o[0]);if(!r)return;const e=String(o[0]).split("-")[0];const q=c[e]=c[e]||{};q[r]=(q[r]||0)+1});const m={};Object.entries(c).forEach(([e,q])=>m[e]=Object.entries(q).sort((a,b)=>b[1]-a[1])[0][0]);return m})();
-  const regOX=o=>regO(o)||regEmp[String(o).split("-")[0]]||((D.aux&&D.aux.regEmp)||{})[String(o).split("-")[0]]||"";
+  const regEmp=(()=>{const c={};((S.cat&&S.cat.obras)||[]).forEach(o=>{const r=regO(o[0]);if(!r||/SEM REGIONAL/i.test(r))return;const e=String(o[0]).split("-")[0];const q=c[e]=c[e]||{};q[r]=(q[r]||0)+1});const m={};Object.entries(c).forEach(([e,q])=>m[e]=Object.entries(q).sort((a,b)=>b[1]-a[1])[0][0]);return m})();
+  const rOk=x=>x&&!/^\s*SEM REGIONAL\s*$/i.test(x)?x:"";const regOX=o=>rOk(regO(o))||regEmp[String(o).split("-")[0]]||((D.aux&&D.aux.regEmp)||{})[String(o).split("-")[0]]||"";
   const FX={"Engenharia":["2. SAÍDAS (-)","2.07 CUSTOS DE OBRA","2.7.1 CUSTOS DE OBRAS EM ANDAMENTO","2.7.1.3 CUSTOS DIRETO DE OBRA"],
    "Marketing - Lançamento":["2. SAÍDAS (-)","2.04 DESPESAS COMERCIAIS E MARKETING","2.4.2 DESPESAS COMERCIAIS E MARKETING - LANÇAMENTOS","2.4.2.1 DESPESAS COM MARKETING"],
    "SAC":["2. SAÍDAS (-)","2.04 DESPESAS COMERCIAIS E MARKETING","2.4.2 DESPESAS COMERCIAIS E MARKETING - LANÇAMENTOS","2.4.2.4 DESPESAS SAC"],
@@ -6174,7 +6174,7 @@ function cadExcel(reg){const M=cadModelo(reg);const D=CADG.dados;const R2=v=>Mat
   const tc=t=>String(t||"").replace(/^[\d.]+\s*/,"").toLowerCase().replace(/(^|\s)\S/g,x=>x.toUpperCase());
   const usados=new Set();const eoSdir=new Map();const cxArr=c=>c?c.m27.concat(c.m28,z()):null;
   /* 1) Orçamento do app (SAÍDA), por insumo ou subitem, + caixa da mesma empresa-obra-serviço-insumo (na 1ª linha do insumo) */
-  (D.F||[]).forEach(f=>{if(!M.okR(f.reg)||cadIndepEmp(f.o))return;if(M.dirA&&!M.dirA.includes(f.area))return;const eo=f.o;const p=cadPacote(f);const rg=cadNReg(f.reg||regOX(eo));const arX=areaX(f,p);const ent=M.R?String(D.cid[eo]||f.empNome||"Sem cidade").toUpperCase().trim():rg;
+  (D.F||[]).forEach(f=>{if(!M.okR(f.reg)||cadIndepEmp(f.o))return;if(M.dirA&&!M.dirA.includes(f.area))return;const eo=f.o;const p=cadPacote(f);const rg=cadNReg(rOk(f.reg)||regOX(eo)||f.reg);const arX=areaX(f,p);const ent=M.R?String(D.cid[eo]||f.empNome||"Sem cidade").toUpperCase().trim():rg;
     if(M.dirA)eoSdir.set(eo+"|"+f.S,f.area);const [emp,ob]=String(eo).split("-");const k=eo+"|"+f.S+"|"+f.I;const c0=X.m.get(k);const c=c0&&!V02SO(c0.fl)?c0:null;if(c0&&!c)usados.add(k);const cx1=c&&!usados.has(k)?(usados.add(k),cxArr(c)):null;
     const flo=c?"Chave (empresa-obra-serviço-insumo)":X.flS.get(eo+"|"+f.S)?"Mesma obra e serviço":X.flSI.get(f.S+"|"+f.I)?"Serviço + insumo (mais frequente)":X.flS2.get(f.S)?"Serviço (mais frequente)":"Sem nível";
     let fl=c?c.fl:(X.flS.get(eo+"|"+f.S)||X.flSI.get(f.S+"|"+f.I)||X.flS2.get(f.S)||null);let floX="";if(!fl&&(f.area==="Gerente Administrativo"||arX==="Gerente Administrativo")){const a=flO.get(eo),b=flI.get(f.I);if(a){fl=a;floX="Padrão da obra (sem nível no fluxo)"}else if(b){fl=b;floX="Padrão do insumo (sem nível no fluxo)"}}
@@ -6205,7 +6205,7 @@ function cadExcel(reg){const M=cadModelo(reg);const D=CADG.dados;const R2=v=>Mat
   /* 5) v109: Orçamento de Pessoal (base Gente & Gestão) e Taxa de Administração (saída SPE) – mesmas bases do caderno */
   if(!M.dir){((D.pes&&D.pes.L)||[]).forEach(r=>{if(!M.okR(r[0])||cadIndepEmp(r[2]))return;const rg=cadNReg(r[0]);const emp=String(r[2]).replace(/\.0$/,"");const ob=String(r[3]||"").split("-")[1]||"";const hold=/HOLDING|MATRIZ/i.test(r[0]);
     linha({orig:"Orçamento de Pessoal (base Gente & Gestão)",p:"Pessoas",area:"Gente & Gestão",dir:diretoria("Gente & Gestão",r[0]),fl:hold?["2. SAÍDAS (-)","2.03 DESPESAS COM PESSOAL","2.3.1 DESPESAS COM PESSOAL - HOLDING","2.3.1 DESPESAS COM PESSOAL - HOLDING"]:["2. SAÍDAS (-)","2.03 DESPESAS COM PESSOAL","2.3.2 DESPESAS COM PESSOAL - REGIONAIS","2.3.2 DESPESAS COM PESSOAL - REGIONAIS"],reg:rg,ent:M.R?String(D.cid[String(r[3]).replace(/\.0(?=-)/,"")]||r[1]||"Sem cidade").toUpperCase():rg,emp,ob,obN:r[1]||"",I:r[4],Id:r[5],flo:"Fixo pela origem",forma:"Base de Pessoal (Orcamento_Pessoal_2027_Duas_Frentes) · 14/12/2026"},Array.from({length:36},(_,i)=>+r[6+i]||0),null)});
-   ((D.txa&&D.txa.L)||[]).forEach(r=>{if(!M.okR(r[0])||cadIndepEmp(r[1]))return;const rg=cadNReg(r[0]);
+   ((D.txa&&D.txa.L)||[]).forEach(r=>{if(/\bnan\b/i.test(String(r[0]))||!M.okR(r[0])||cadIndepEmp(r[1]))return;const rg=cadNReg(r[0]);
     linha({orig:"Taxa de Administração (saída SPE)",p:"Distribuição de Dividendos",area:"Taxa de Administração (saída)",dir:diretoria("",r[0]),fl:["2. SAÍDAS (-)","2.12 ANTECIPAÇÃO E DISTRIBUIÇÃO DE DIVIDENDOS","2.12.4 TAXA ADMINISTRATIVA","2.12.4 TAXA ADMINISTRATIVA"],reg:rg,ent:M.R?String(r[2]||"").toUpperCase():rg,emp:r[1],empN:r[2],I:"I10522",flo:"Fixo pela origem",forma:"Base Taxa de Administração · 15/12/2026"},Array.from({length:36},(_,i)=>+r[4+i]||0),null)})}
   const wb=XLSX.utils.book_new();const ws=XLSX.utils.aoa_to_sheet(B);ws["!cols"]=cab.map((h,i)=>({wch:i<nI?Math.min(40,Math.max(10,h.length+2)):14}));
   ws["!autofilter"]={ref:"A1:"+XLSX.utils.encode_col(cab.length-1)+B.length};XLSX.utils.book_append_sheet(wb,ws,"Base");
