@@ -3104,7 +3104,7 @@ function travado(st){return st==="enviado"||st==="validado"}
 const CLI_VER="2026-10-28c";
 /* 07/12 (v97): versão do app. Se a Controladoria publicar versão nova e marcar regras/versao_app.min, quem estiver com a página antiga
    salva o que digitou e recarrega sozinho (checa ao abrir, ao voltar para a aba e a cada 5 min; leitura de um doc pequeno). */
-const APP_VER=100;let VER_ULT=0,VER_REC=false;
+const APP_VER=101;let VER_ULT=0,VER_REC=false;
 async function versaoChecar(forcar){if(VER_REC||!S.db||S.offline)return;if(!forcar&&Date.now()-VER_ULT<300000)return;VER_ULT=Date.now();
   try{const d=await S.db.doc("regras/versao_app").get();const min=d.exists?(+d.data().min||0):0;if(min>APP_VER){VER_REC=true;
     const ov=document.createElement("div");ov.style.cssText="position:fixed;inset:0;background:rgba(20,30,25,.55);z-index:10001;display:flex;align-items:center;justify-content:center;padding:16px";
@@ -5867,8 +5867,8 @@ async function cadCarregar(prog){
   if(!S.indF)S.indF=await fatosIndicadores(S.ind,prog);
   const get=async p=>{try{const d=await S.db.doc(p).get();return d.exists?d.data():null}catch(e){return null}};
   prog&&prog("Lendo bases de receitas, empréstimos e quotas…");
-  const [rec,emp,quo,cid,lf,sel,v3,dirs,cx,cx2,pes]=await Promise.all(["restrito/base_receitas","restrito/base_emprestimos","restrito/base_quotas","restrito/cidades","restrito/lanc_fluxo","restrito/cadernos_selecao","restrito/base_v3_receitas","restrito/cadernos_diretorias","restrito/cad_caixa","restrito/cad_caixa2","restrito/base_pessoal"].map(get));
-  CADG.dados={F:S.indF,rec,emp,quo,cid:(cid&&cid.m)||{},lf,sel:(sel&&sel.m)||{},v3,dirs,cx,cx2,pes,em:new Date()};return CADG.dados}
+  const [rec,emp,quo,cid,lf,sel,v3,dirs,cx,cx2,pes,txa]=await Promise.all(["restrito/base_receitas","restrito/base_emprestimos","restrito/base_quotas","restrito/cidades","restrito/lanc_fluxo","restrito/cadernos_selecao","restrito/base_v3_receitas","restrito/cadernos_diretorias","restrito/cad_caixa","restrito/cad_caixa2","restrito/base_pessoal","restrito/base_taxa_adm"].map(get));
+  CADG.dados={F:S.indF,rec,emp,quo,cid:(cid&&cid.m)||{},lf,sel:(sel&&sel.m)||{},v3,dirs,cx,cx2,pes,txa,em:new Date()};return CADG.dados}
 /* monta o modelo do caderno para uma regional ("" = consolidado) */
 function cadModelo(reg){const D=CADG.dados;let dirA=null,dir="";const rs=String(reg||"");if(rs.startsWith("DIR|")){dirA=[rs.slice(4)];dir=rs.slice(4)==="Gerente Administrativo"?"Gerente Administrativo · todas as regionais":"Matriz · "+rs.slice(4);reg=rs.slice(4)==="Gerente Administrativo"?"":"HOLDING/MATRIZ"}else if(rs.startsWith("DIRP|")){const nm=rs.slice(5);dirA=Object.entries((D.dirs&&D.dirs.areas)||{}).filter(([a,d])=>d===nm).map(([a])=>a);dir="Diretoria "+nm;reg=""}const semEnt=!!dir&&rs!=="DIRP|Robson";const R=reg?cadNReg(reg):"";const okR=r=>!R||cadNReg(r)===R;const entDe=f=>R?null:cadNReg(f.reg);
   const z=n=>new Array(n).fill(0);const Y=["2026","2027","2028","2029"];
@@ -5883,6 +5883,8 @@ function cadModelo(reg){const D=CADG.dados;let dirA=null,dir="";const rs=String(
     a.forEach((v,i)=>{const y=String(2027+i);pac["Custos de Obras"][y]+=v;addA("Custos de Obras","Custo de Novas Obras (Landbank)",y,v);addC(R?String(r[2]||"Lançamentos").toUpperCase():cadNReg(r[1]),"Custos de Obras",y,v);for(let m=0;m<12;m++)men["Custos de Obras"][(i+1)*12+m]+=v/12})});
   /* 14/12 (v100): Orçamento de Pessoal (Consolidado G&G) – restrito/base_pessoal.L = [reg,cid,emp,obra,insumo,desc, jan/2027..dez/2029] no pacote Pessoas */
   ((D.pes&&D.pes.L)||[]).forEach(r=>{if(dir||!okR(r[0]))return;const cid=R?String(D.cid[r[3]]||r[1]||"Sem cidade").toUpperCase().trim():cadNReg(r[0]);for(let yi=0;yi<3;yi++){const y=String(2027+yi);let t=0;for(let m=0;m<12;m++){const v=+r[6+yi*12+m]||0;t+=v;men["Pessoas"][(yi+1)*12+m]+=v}pac["Pessoas"][y]+=t;addA("Pessoas","Orçamento de Pessoal (Gente & Gestão)",y,t);addC(cid,"Pessoas",y,t)}});
+  /* 15/12 (v101): Taxa de Administração paga pelas SPE/Holdings (restrito/base_taxa_adm.L=[reg,emp,empNome,pct, jan/2027..dez/2029]) – SAÍDA no pacote Distribuição de Dividendos; a ENTRADA da Matriz está na linha 1.02 TAXA ADM das receitas */
+  ((D.txa&&D.txa.L)||[]).forEach(r=>{if(dir||!okR(r[0]))return;const cid=R?String(r[2]||"Sem cidade").toUpperCase().trim():cadNReg(r[0]);for(let yi=0;yi<3;yi++){const y=String(2027+yi);let t=0;for(let m=0;m<12;m++){const v=+r[4+yi*12+m]||0;t+=v;men["Distribuição de Dividendos"][(yi+1)*12+m]+=v}pac["Distribuição de Dividendos"][y]+=t;addA("Distribuição de Dividendos","Taxa de Administração (saída)",y,t);addC(cid,"Distribuição de Dividendos",y,t)}});
   /* Quotas (compra de quotas/áreas): mostradas no fluxo unificado, fora dos pacotes de operação */
   const quo=dir?[]:((D.quo&&D.quo.linhas)||[]).filter(q=>okR(q.reg));
   /* Receitas, vendas, distratos */
