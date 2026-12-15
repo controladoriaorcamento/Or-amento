@@ -3104,7 +3104,7 @@ function travado(st){return st==="enviado"||st==="validado"}
 const CLI_VER="2026-10-28c";
 /* 07/12 (v97): versão do app. Se a Controladoria publicar versão nova e marcar regras/versao_app.min, quem estiver com a página antiga
    salva o que digitou e recarrega sozinho (checa ao abrir, ao voltar para a aba e a cada 5 min; leitura de um doc pequeno). */
-const APP_VER=111;let VER_ULT=0,VER_REC=false;
+const APP_VER=112;let VER_ULT=0,VER_REC=false;
 async function versaoChecar(forcar){if(VER_REC||!S.db||S.offline)return;if(!forcar&&Date.now()-VER_ULT<300000)return;VER_ULT=Date.now();
   try{const d=await S.db.doc("regras/versao_app").get();const min=d.exists?(+d.data().min||0):0;if(min>APP_VER){VER_REC=true;
     const ov=document.createElement("div");ov.style.cssText="position:fixed;inset:0;background:rgba(20,30,25,.55);z-index:10001;display:flex;align-items:center;justify-content:center;padding:16px";
@@ -5900,7 +5900,7 @@ function cadModelo(reg){const D=CADG.dados;let dirA=null,dir="";const rs=String(
   ((D.aux&&D.aux.dl)||[]).forEach(l=>{if(dir||!okR(l.reg))return;const cid=R?"BRASIL TERRENOS HOLDING":cadNReg(l.reg);for(let yi=0;yi<4;yi++){const y=String(2026+yi);let t=0;for(let m=0;m<12;m++){const v=+l.m[yi*12+m]||0;t+=v;men["Distribuição de Dividendos"][yi*12+m]+=v}pac["Distribuição de Dividendos"][y]+=t;addA("Distribuição de Dividendos","DL Sócios BT (Fluxo Nov V02)",y,t);addC(cid,"Distribuição de Dividendos",y,t)}});
   ((D.txa&&D.txa.L)||[]).forEach(r=>{if(dir||/\bnan\b/i.test(String(r[0]))||!okR(r[0])||cadIndepEmp(r[1]))return;/* v111: linha de TOTAL (nan) da planilha não entra – evitava duplicar */const cid=R?String(r[2]||"Sem cidade").toUpperCase().trim():cadNReg(r[0]);for(let yi=0;yi<3;yi++){const y=String(2027+yi);let t=0;for(let m=0;m<12;m++){const v=+r[4+yi*12+m]||0;t+=v;men["Distribuição de Dividendos"][(yi+1)*12+m]+=v}pac["Distribuição de Dividendos"][y]+=t;addA("Distribuição de Dividendos","Taxa de Administração (saída)",y,t);addC(cid,"Distribuição de Dividendos",y,t)}});
   /* Quotas (compra de quotas/áreas): mostradas no fluxo unificado, fora dos pacotes de operação */
-  const quo=dir?[]:((D.quo&&D.quo.linhas)||[]).filter(q=>okR(q.reg)&&!cadIndepEmp(q.emp));
+  const quo=dir?[]:((D.quo&&D.quo.linhas)||[]).concat((D.aux&&D.aux.ca)||[]).filter(q=>okR(q.reg)&&!cadIndepEmp(q.emp));/* v112: + 2.8.6 compra de áreas (V02) */
   /* Receitas, vendas, distratos */
   const rc={},rn={},vd={},cidR={},rcs={},txE={};const acc=(o,k,a)=>{o[k]=o[k]||z(48);a.forEach((v,i)=>o[k][i]+=v||0)};const nC=c=>String(c||"Sem cidade").toUpperCase().trim();
   /* Receitas (ENTRADA) = Fluxo V3 (carteira + projeção do fluxo): 1.01 receita de vendas, 1.02 taxa adm, 1.09 outras */
