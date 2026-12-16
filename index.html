@@ -3111,7 +3111,7 @@ function travado(st){return st==="enviado"||st==="validado"}
 const CLI_VER="2026-10-28c";
 /* 07/12 (v97): versão do app. Se a Controladoria publicar versão nova e marcar regras/versao_app.min, quem estiver com a página antiga
    salva o que digitou e recarrega sozinho (checa ao abrir, ao voltar para a aba e a cada 5 min; leitura de um doc pequeno). */
-const APP_VER=122;let VER_ULT=0,VER_REC=false;
+const APP_VER=123;let VER_ULT=0,VER_REC=false;
 async function versaoChecar(forcar){if(VER_REC||!S.db||S.offline)return;if(!forcar&&Date.now()-VER_ULT<300000)return;VER_ULT=Date.now();
   try{const d=await S.db.doc("regras/versao_app").get();const min=d.exists?(+d.data().min||0):0;if(min>APP_VER){VER_REC=true;
     const ov=document.createElement("div");ov.style.cssText="position:fixed;inset:0;background:rgba(20,30,25,.55);z-index:10001;display:flex;align-items:center;justify-content:center;padding:16px";
@@ -5870,7 +5870,9 @@ const CAD_SO_V02_S=new Set(["S04563","S05679","S04564","S04555","S04652"]);/* Em
 function cadDistCls(f){if(!/^S0456[56]$/.test(f.S||""))return null;const m=((CADG.dados||{}).dcl||{}).m||{};return m[String(f.o||"").split("-")[0]+"|"+(f.P||"")]||"M"}
 const CAD_COM_PCT=0.52,CAD_DIST_PCT=0.04;/* v121: comissão paga = 52% da comissão recebida (mês seguinte); distrato–devolução = 4% da receita 1.01 */
 function cadDistApp(f){return (f.S||"")==="S04456"}
-function cadSoV02(f){const S=f.S||"",I=f.I||"";const dc=cadDistCls(f);return CAD_SO_V02_S.has(S)||I==="I08236"||(S==="S04458"&&I==="I10870")||dc==="I"||(dc==="M"&&cadNReg(cadRegEO(f.o))!=="NORDESTE I")}/* v122: Sócios minoritários só na Regional Nordeste I *//* + Compra de área (I08236) e terrenos */
+const cadNz=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+function cadDistManter(f){const d=(CADG.dados||{}).dcl||{};if(!d._mt)d._mt=(d.manter||[]).map(x=>cadNz(x).slice(0,14)).filter(Boolean);if(!d._mt.length)return false;const k=String(f.o||"").split("-")[0]+"|"+(f.P||"");const t=cadNz([(d.nm||{})[k],f.Pd,f.Id].join(" "));return d._mt.some(x=>t.includes(x))}
+function cadSoV02(f){const S=f.S||"",I=f.I||"";const dc=cadDistCls(f);return CAD_SO_V02_S.has(S)||I==="I08236"||(S==="S04458"&&I==="I10870")||dc==="I"||(dc==="M"&&cadNReg(cadRegEO(f.o))!=="NORDESTE I"&&!cadDistManter(f))}/* v123: Sócios minoritários só na Regional Nordeste I + lista de sócios mantidos (base_dist_classe.manter) *//* + Compra de área (I08236) e terrenos */
 const CAD_AREA_PAD={"Administrativo":"Gerente Administrativo","Máquinas e Equipamentos":"Engenharia","Custos de Obras":"Engenharia","Comercial e Marketing":"Marketing - Lançamento","Despesas com Vendas":"Comercial - Estoque","Investimentos":"Obras Corporativas","Investimentos em TI":"TI","Novos Negócios":"Novos Negocios","Distribuição de Dividendos":"Distribuição de Dividendos"};
 function cadAreaRuim(a){return !a||/^Sem /i.test(a)||a==="Controladoria – outros"||a==="Controladoria"}
 function cadAreaMapas(){const D=CADG.dados||{};if(D._am)return D._am;const si={},sv={};(D.F||[]).forEach(f=>{const a=cadNat(f);if(cadAreaRuim(a))return;const k=(f.S||"")+"|"+(f.I||"");(si[k]=si[k]||{})[a]=((si[k]||{})[a]||0)+1;(sv[f.S]=sv[f.S]||{})[a]=((sv[f.S]||{})[a]||0)+1});const top=o=>Object.entries(o).sort((x,y)=>y[1]-x[1])[0][0];const m={si:{},sv:{}};Object.entries(si).forEach(([k,o])=>m.si[k]=top(o));Object.entries(sv).forEach(([k,o])=>m.sv[k]=top(o));D._am=m;return m}
